@@ -721,3 +721,7 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 .chart-tip { position: absolute; top: 4px; transform: translateX(-50%); pointer-events: none; background: #111317; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 5px 9px; font-size: 0.8rem; white-space: nowrap; }
 @media (max-width: 600px) { .wdl-row { grid-template-columns: 70px 1fr; } .wdl-nums { grid-column: 1 / -1; text-align: left; } }
 .opening-name { margin: 0 0 6px; }
+.retry-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.retry-status { margin: 0; }
+.retry-status.right, .retry-status.good { color: #7fd36b; }
+.retry-status.wrong { color: #f08a7a; }

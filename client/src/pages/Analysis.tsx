@@ -10,7 +10,7 @@ import { api } from "../lib/api";
 import { dests, isPromotion, sideOf } from "../lib/chess";
 import { Engine, evalToBar, formatEval, type EngineLine } from "../lib/engine";
 import { badgeSvg, CLASS_COLOR, CLASS_LABEL, CLASS_PHRASE, CLASS_ORDER, classify, moveAccuracy, squareBadge, winPct, type MoveClass, type ReviewedMove } from "../lib/review";
-import { playMoveSound } from "../lib/sound";
+import { playMoveSound, sound } from "../lib/sound";
 
 const Badge = ({ cls, size = 16 }: { cls: MoveClass; size?: number }) => <span className="cls-badge" title={CLASS_LABEL[cls]} dangerouslySetInnerHTML={{ __html: badgeSvg(cls, size) }} />;
 
@@ -76,6 +76,9 @@ export default function Analysis() {
   const [review, setReview] = useState<Review | null>(null);
   const [evals, setEvals] = useState<number[]>([]);
   const [reviewProgress, setReviewProgress] = useState<number | null>(null);
+  // Retry mistakes: replay the positions before your mistakes and find a better move.
+  const [retry, setRetry] = useState<{ side: 0 | 1; list: number[]; pos: number; status: "try" | "checking" | "right" | "good" | "wrong" | "shown"; firstTry: number; missed: boolean; after?: string; afterMove?: [string, string] } | null>(null);
+  const [boardRev, setBoardRev] = useState(0);
   const engine = useRef<Engine | null>(null);
   const reviewEngine = useRef<Engine | null>(null);
 
@@ -125,7 +128,7 @@ export default function Analysis() {
 
   // Live engine analysis of the shown position
   useEffect(() => {
-    if (!engineOn || !engine.current) { setLines([]); return; }
+    if (!engineOn || !engine.current || retry) { setLines([]); return; }
     const e = engine.current;
     setLines([]); setDepth(0);
     if (chess.isGameOver()) return;
@@ -135,9 +138,10 @@ export default function Analysis() {
       e.analyse(fen, { multipv: 3, depth: 22 }, (ls, d) => { if (alive) { setLines(ls); setDepth(d); } });
     }, 120);
     return () => { alive = false; clearTimeout(t); e.stop(); };
-  }, [fen, engineOn]);
+  }, [fen, engineOn, !!retry]);
 
   const onMove = (uci: string) => {
+    if (retry) { void retryMove(uci); return; }
     const c = new Chess(fen);
     let m;
     try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { return; }
@@ -216,6 +220,52 @@ export default function Analysis() {
   }, [positions.san.length]);
 
   const startWhite = new Chess(line.startFen).turn() === "w";
+  const moverOf = (i: number) => ((i + (startWhite ? 0 : 1)) % 2) as 0 | 1;
+  const mistakesOf = (side: 0 | 1) => (review || []).map((r, i) => ((r.cls === "mistake" || r.cls === "blunder") && r.bestUci && moverOf(i) === side ? i : -1)).filter((i) => i >= 0);
+  const startRetry = (side: 0 | 1) => {
+    const list = mistakesOf(side);
+    if (!list.length) return;
+    setFlip(side === 1);
+    setPly(list[0]);
+    setRetry({ side, list, pos: 0, status: "try", firstTry: 0, missed: false });
+  };
+  const retryGoto = (pos: number) => {
+    if (!retry) return;
+    if (pos >= retry.list.length) { setRetry({ ...retry, pos, status: "try" }); return; }
+    setPly(retry.list[pos]);
+    setRetry({ ...retry, pos, status: "try", missed: false, after: undefined, afterMove: undefined });
+  };
+  const retryMove = async (uci: string) => {
+    if (!retry || retry.status === "checking" || retry.pos >= retry.list.length) return;
+    const i = retry.list[retry.pos];
+    const r = review![i];
+    const c = new Chess(positions.fens[i]);
+    let m;
+    try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { return; }
+    playMoveSound(m.san);
+    const succeed = (status: "right" | "good") => {
+      sound.correct();
+      setRetry((x) => x && { ...x, status, firstTry: x.firstTry + (x.missed ? 0 : 1), after: c.fen(), afterMove: [uci.slice(0, 2), uci.slice(2, 4)] });
+    };
+    if (uci === r.bestUci) return succeed("right");
+    // Another move is fine too if it keeps almost all of the advantage.
+    setRetry((x) => x && { ...x, status: "checking" });
+    let after: number;
+    if (c.isCheckmate()) after = c.turn() === "w" ? -10000 : 10000;
+    else if (c.isGameOver()) after = 0;
+    else {
+      if (!reviewEngine.current) reviewEngine.current = new Engine();
+      const res = await reviewEngine.current.analyse(c.fen(), { multipv: 1, depth: 14 }, () => undefined);
+      after = toCp(res[0]);
+    }
+    const sign = moverOf(i) === 0 ? 1 : -1;
+    const bestEval = evals[i];
+    if (winPct(sign * bestEval) - winPct(sign * after) < 4) return succeed("good");
+    sound.wrong();
+    setRetry((x) => x && { ...x, status: "wrong", missed: true });
+    setBoardRev((v) => v + 1);
+  };
+
   /** Moves of one side: 0 = White, 1 = Black. */
   const sideMoves = (color: 0 | 1) => (review || []).filter((_, i) => (i + (startWhite ? 0 : 1)) % 2 === color);
   const accuracy = (color: 0 | 1) => {
@@ -232,6 +282,9 @@ export default function Analysis() {
   };
 
   const orientation = flip ? "black" : "white";
+  const rIdx = retry && retry.pos < retry.list.length ? retry.list[retry.pos] : null;
+  const retryShapes: DrawShape[] = rIdx !== null && retry!.status !== "try" && retry!.status !== "checking" && retry!.status !== "wrong" && (retry!.status === "shown" || retry!.status === "good") && review![rIdx].bestUci
+    ? [{ orig: review![rIdx].bestUci!.slice(0, 2) as Key, dest: review![rIdx].bestUci!.slice(2, 4) as Key, brush: "green" }] : [];
   const bar = evalToBar(best);
   const startNo = Number(line.startFen.split(" ")[5] || 1);
   const blackFirst = line.startFen.split(" ")[1] === "b";
@@ -247,9 +300,10 @@ export default function Analysis() {
               <span>{formatEval(best)}</span>
             </div>
           )}
-          <Board fen={fen} orientation={orientation} turnColor={sideOf(chess.turn())} movableColor="both" dests={legal}
-            lastMove={ply > 0 ? [line.uci[ply - 1].slice(0, 2), line.uci[ply - 1].slice(2, 4)] : undefined}
-            check={chess.inCheck()} shapes={[...(engineOn && !cur ? shapes : []), ...reviewShapes]} end={chess.isCheckmate() ? { winner: chess.turn() === "w" ? "b" : "w", termination: "checkmate" } : null} onMove={onMove} isPromotion={(f, t) => isPromotion(chess, f, t)} />
+          <Board fen={retry?.after ?? fen} orientation={orientation} turnColor={sideOf(chess.turn())} version={boardRev}
+            movableColor={retry ? (retry.status === "try" || retry.status === "wrong" ? sideOf(chess.turn()) : undefined) : "both"} dests={legal}
+            lastMove={retry?.afterMove ?? (ply > 0 ? [line.uci[ply - 1].slice(0, 2), line.uci[ply - 1].slice(2, 4)] : undefined)}
+            check={retry?.after ? new Chess(retry.after).inCheck() : chess.inCheck()} shapes={retry ? retryShapes : [...(engineOn && !cur ? shapes : []), ...reviewShapes]} end={chess.isCheckmate() ? { winner: chess.turn() === "w" ? "b" : "w", termination: "checkmate" } : null} onMove={onMove} isPromotion={(f, t) => isPromotion(chess, f, t)} />
         </div>
         {line.headers.White && <div className="player-bar"><div className="pname">{flip ? line.headers.Black : line.headers.White} <span className="muted">{flip ? line.headers.BlackElo : line.headers.WhiteElo}</span></div></div>}
       </div>
@@ -259,7 +313,7 @@ export default function Analysis() {
           <label className="check"><input type="checkbox" checked={engineOn} onChange={(e) => setEngineOn(e.target.checked)} /> Stockfish 19 {engineOn && depth ? <span className="muted small">depth {depth}</span> : null}</label>
           <button className="btn btn-sm btn-ghost" onClick={() => setFlip((f) => !f)}>Flip</button>
         </div>
-        {engineOn && (
+        {engineOn && !retry && (
           <div className="pv-lines">
             {chess.isGameOver() ? <p className="muted small">Game over in this position.</p> :
               lines.length ? lines.map((l) => (
@@ -280,14 +334,14 @@ export default function Analysis() {
             return (
               <span key={i} className="mv-inline">
                 {(isWhite || i === 0) && <span className="mv-no">{moveNo}.{!isWhite && ".."}</span>}
-                <button className={`mv ${ply === i + 1 ? "active" : ""} ${cls ? `cls-${cls}` : ""}`} onClick={() => setPly(i + 1)} title={cls ? CLASS_LABEL[cls] : undefined}>
+                <button className={`mv ${ply === i + 1 ? "active" : ""} ${cls ? `cls-${cls}` : ""}`} onClick={() => !retry && setPly(i + 1)} title={cls ? CLASS_LABEL[cls] : undefined}>
                   {cls && cls !== "good" && cls !== "excellent" && cls !== "forced" && <Badge cls={cls} size={14} />}{s}
                 </button>
               </span>
             );
           })}
         </div>
-        <NavButtons ply={ply} max={positions.san.length} setPly={setPly} />
+        {!retry && <NavButtons ply={ply} max={positions.san.length} setPly={setPly} />}
 
         <div className="stack">
           {reviewProgress !== null ? (
@@ -295,7 +349,32 @@ export default function Analysis() {
           ) : !review && (
             <button className="btn btn-primary" onClick={runReview} disabled={!positions.san.length}>Game review</button>
           )}
-          {review && (
+          {review && retry && (
+            <div className="retry-box">
+              {rIdx === null ? (<>
+                <strong>Done!</strong>
+                <p className="small">You found a good move {retry.firstTry} of {retry.list.length} times on the first try.</p>
+                <div className="row gap wrap"><button className="btn btn-sm" onClick={() => startRetry(retry.side)}>Try again</button><button className="btn btn-sm btn-primary" onClick={() => setRetry(null)}>Back to review</button></div>
+              </>) : (<>
+                <div className="row between"><strong>Retry {retry.side === 0 ? "White" : "Black"}'s mistakes</strong><span className="muted small">{retry.pos + 1} / {retry.list.length}</span></div>
+                <p className={`small retry-status ${retry.status}`} role="status">
+                  {retry.status === "try" && <>In the game, {positions.san[rIdx]} was {CLASS_LABEL[review[rIdx].cls].toLowerCase() === "mistake" ? "a mistake" : "a blunder"}. Find a better move.</>}
+                  {retry.status === "checking" && <>Checking your move…</>}
+                  {retry.status === "wrong" && <>Not quite. Try again.</>}
+                  {retry.status === "right" && <>Correct! {review[rIdx].bestSan} was the best move.</>}
+                  {retry.status === "good" && <>Good move! That works too. The engine's choice was {review[rIdx].bestSan}.</>}
+                  {retry.status === "shown" && <>The best move was {review[rIdx].bestSan}.</>}
+                </p>
+                <div className="row gap wrap">
+                  {retry.status === "right" || retry.status === "good" || retry.status === "shown"
+                    ? <button className="btn btn-sm btn-primary" onClick={() => retryGoto(retry.pos + 1)}>{retry.pos + 1 < retry.list.length ? "Next mistake" : "Finish"}</button>
+                    : <button className="btn btn-sm" onClick={() => setRetry({ ...retry, status: "shown", missed: true })} disabled={retry.status === "checking"}>Show solution</button>}
+                  <button className="btn btn-sm btn-ghost" onClick={() => setRetry(null)}>Stop</button>
+                </div>
+              </>)}
+            </div>
+          )}
+          {review && !retry && (
             <div className="review">
               <EvalGraph evals={evals} review={review} ply={ply} setPly={setPly} />
               {cur ? (
@@ -325,6 +404,13 @@ export default function Analysis() {
                   })}
                 </tbody>
               </table>
+              {(mistakesOf(0).length > 0 || mistakesOf(1).length > 0) && (
+                <div className="row gap wrap">
+                  {([0, 1] as const).map((sd) => mistakesOf(sd).length ? (
+                    <button key={sd} className="btn btn-sm btn-primary" onClick={() => startRetry(sd)}>Retry {sd === 0 ? (line.headers.White || "White") : (line.headers.Black || "Black")}'s mistakes ({mistakesOf(sd).length})</button>
+                  ) : null)}
+                </div>
+              )}
               {/* Jump straight to the big moments */}
               {review.some((r) => r.cls === "blunder" || r.cls === "mistake") && (
                 <div className="row gap wrap">
