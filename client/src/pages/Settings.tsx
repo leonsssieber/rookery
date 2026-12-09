@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, API_URL, getToken } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { ChesscomGuide } from "../components/ChesscomGuide";
 import { BoardLook } from "../components/BoardLook";
 
 export default function Settings() {
@@ -62,7 +63,7 @@ export default function Settings() {
 
       <section className="card stack" id="chesscom">
         <h2>Import from chess.com</h2>
-        <p className="small muted">We read your public chess.com profile, ratings and games through chess.com's public data API. Nothing is written to your chess.com account, and we never ask for your chess.com password.</p>
+        <p className="small muted">Read-only, through chess.com's public data. We never ask for your chess.com password.</p>
         {!cc ? (
           <div className="form-inline">
             <label>chess.com username<input value={ccName} onChange={(e) => setCcName(e.target.value)} autoCapitalize="none" spellCheck={false} /></label>
@@ -84,12 +85,8 @@ export default function Settings() {
             {!cc.verified ? (
               <div className="stack">
                 <h3>Verify it's your account</h3>
-                <ol className="small">
-                  <li>Open your chess.com profile settings.</li>
-                  <li>Put <code>{me.chesscomCode}</code> into the <em>Location</em> field and save.</li>
-                  <li>Come back and press Verify. You can remove the code afterwards.</li>
-                </ol>
-                <button className="btn" disabled={busy === "verify"} onClick={() => run("verify", () => api("/import/chesscom/verify", { method: "POST" }), "Verified.")}>Verify</button>
+                <ChesscomGuide code={me.chesscomCode} />
+                <button className="btn btn-primary cc-verify" disabled={busy === "verify"} onClick={() => run("verify", () => api("/import/chesscom/verify", { method: "POST" }), "Verified.")}>Verify</button>
                 {msg.verify && <p className="small">{msg.verify}</p>}
               </div>
             ) : (

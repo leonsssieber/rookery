@@ -6,7 +6,7 @@ import { useAuth } from "../lib/auth";
 const CATS = ["bullet", "blitz", "rapid", "classical", "puzzle"] as const;
 
 function RatingChart({ points }: { points: { rating: number; ended_at: number }[] }) {
-  if (points.length < 2) return <p className="muted small">Play a few rated games to see a rating chart.</p>;
+  if (points.length < 2) return <p className="muted small chart-empty">No rated games in this category yet.</p>;
   const w = 600, h = 140, pad = 24;
   const rs = points.map((p) => Number(p.rating));
   const min = Math.min(...rs) - 20, max = Math.max(...rs) + 20;
@@ -66,48 +66,54 @@ export default function Profile() {
 
   return (
     <div className="page">
-      <div className="profile-head">
-        <div>
+      <section className="card profile-head">
+        <span className="avatar xl">{p.username[0].toUpperCase()}</span>
+        <div className="profile-id">
           <h1>{p.username} {p.country && <span className="muted small">{p.country}</span>}</h1>
-          <p className="muted small">Member since {new Date(p.createdAt).toLocaleDateString()} · {p.stats.total} games: {p.stats.wins} won, {p.stats.draws} drawn, {p.stats.losses} lost</p>
-          {p.bio && <p>{p.bio}</p>}
+          <p className="muted small">Joined {new Date(p.createdAt).toLocaleDateString()}</p>
+          {p.bio && <p className="profile-bio">{p.bio}</p>}
         </div>
-        {isMe ? <Link className="btn" to="/settings">Edit profile</Link> : user && !user.guest && <ReportUser username={p.username} />}
-      </div>
+        <div className="profile-wdl" aria-label="Results">
+          <div><strong>{p.stats.total}</strong><span>Games</span></div>
+          <div><strong className="pos">{p.stats.wins}</strong><span>Won</span></div>
+          <div><strong>{p.stats.draws}</strong><span>Drawn</span></div>
+          <div><strong className="neg">{p.stats.losses}</strong><span>Lost</span></div>
+        </div>
+        <div className="profile-act">
+          {isMe ? <Link className="btn btn-sm" to="/settings">Edit profile</Link> : user && !user.guest && <ReportUser username={p.username} />}
+        </div>
+      </section>
 
-      <div className="rating-strip">
-        {CATS.map((c) => (
-          <button key={c} className={`rating-chip ${chartCat === c ? "active" : ""}`} onClick={() => setChartCat(c)}>
-            <span>{c[0].toUpperCase() + c.slice(1)}</span>
-            <strong>{p.ratings[c].rating}{p.ratings[c].provisional ? "?" : ""}</strong>
-            <span className="small muted">{p.ratings[c].games} {c === "puzzle" ? "puzzles" : "games"}</span>
-          </button>
-        ))}
-      </div>
       <section className="card">
-        <h2>{chartCat[0].toUpperCase() + chartCat.slice(1)} rating</h2>
+        <div className="rating-strip" role="tablist" aria-label="Rating category">
+          {CATS.map((c) => (
+            <button key={c} role="tab" aria-selected={chartCat === c} className={`rating-chip ${chartCat === c ? "active" : ""}`} onClick={() => setChartCat(c)}
+              title={p.ratings[c].provisional ? "Provisional: \"?\" until more games are played" : undefined}>
+              <span>{c[0].toUpperCase() + c.slice(1)}</span>
+              <strong>{p.ratings[c].rating}{p.ratings[c].provisional && <i className="prov">?</i>}</strong>
+              <span className="small muted">{p.ratings[c].games} {c === "puzzle" ? "puzzles" : "games"}</span>
+            </button>
+          ))}
+        </div>
         <RatingChart points={points} />
-        <p className="small muted">A "?" means the rating is still provisional (few games played).</p>
       </section>
 
       {cc?.data && (
         <section className="card">
-          <h2>chess.com <span className={`tag ${cc.verified ? "ok" : ""}`}>{cc.verified ? "verified" : "not verified"}</span></h2>
-          <p className="small">
-            <a href={cc.data.url} target="_blank" rel="noreferrer">{cc.username} on chess.com</a>
-            {cc.data.title && <> · {cc.data.title}</>}
-            {cc.importedAt && <span className="muted"> · imported {new Date(cc.importedAt).toLocaleDateString()}</span>}
-          </p>
+          <div className="row between wrap">
+            <h2>chess.com {cc.verified ? <span className="tag ok">verified</span> : <span className="tag" title="Not verified, so these may not be this user's numbers">not verified</span>}</h2>
+            <a className="small" href={cc.data.url} target="_blank" rel="noreferrer">{cc.username}{cc.data.title && <> · {cc.data.title}</>} ↗</a>
+          </div>
           <div className="rating-strip">
             {Object.entries(cc.data.ratings || {}).map(([k, v]: any) => (
-              <div key={k} className="rating-chip static"><span>{k}</span><strong>{v.rating}</strong>{v.best && <span className="small muted">best {v.best}</span>}</div>
+              <div key={k} className="rating-chip static"><span>{k}</span><strong>{v.rating}</strong><span className="small muted">{v.best ? `best ${v.best}` : " "}</span></div>
             ))}
           </div>
-          {!cc.verified && <p className="small muted">This link hasn't been verified, so these numbers are the chess.com player's, not necessarily this user's.</p>}
+          {cc.importedAt && <p className="small muted cc-date">Imported {new Date(cc.importedAt).toLocaleDateString()}</p>}
         </section>
       )}
 
-      <section>
+      <section className="card">
         <div className="row between wrap">
           <h2>Games</h2>
           <div className="mode-tabs">
@@ -116,7 +122,7 @@ export default function Profile() {
             {cc && <button className={source === "chesscom" ? "active" : ""} onClick={() => setSource("chesscom")}>Imported</button>}
           </div>
         </div>
-        {games.length === 0 ? <p className="muted">No games yet.</p> : (
+        {games.length === 0 ? <p className="muted small">No games yet.</p> : (
           <table className="table">
             <thead><tr><th>Players</th><th>Result</th><th>Time</th><th>Date</th><th /></tr></thead>
             <tbody>
