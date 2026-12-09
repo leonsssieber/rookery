@@ -8,6 +8,7 @@ import { playMoveSound, sound } from "../lib/sound";
 import { Board } from "./Board";
 
 const NO_MOVES: string[] = [];
+const TICK = `<g class="tick"><circle cx="80" cy="20" r="15" fill="#21a184" stroke="#fff" stroke-width="3.5"/><path d="M72.5 20.5l5 5 10-10.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 
 export type PuzzleStatus = "playing" | "wrong" | "solved" | "failed";
 
@@ -25,13 +26,15 @@ export function usePuzzle(puzzle: Puzzle | null, onFirstResult: (solved: boolean
   const setUci = (list: string[]) => setMoveState({ id: pidRef.current, list });
   const [status, setStatus] = useState<PuzzleStatus>("playing");
   const [hint, setHint] = useState(false);
+  /** Square of the last move the solver got right, for the green tick. */
+  const [good, setGood] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
   const failed = useRef(false);
   const reported = useRef(false);
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    setStatus("playing"); setHint(false);
+    setStatus("playing"); setHint(false); setGood(null);
     failed.current = false; reported.current = false;
     if (!puzzle) return;
     const id = puzzle.id;
@@ -67,6 +70,7 @@ export function usePuzzle(puzzle: Puzzle | null, onFirstResult: (solved: boolean
     try { m = test.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] }); } catch { return; }
     const ok = uciOf(m) === expected || test.isCheckmate();
     if (!ok) {
+      setGood(null);
       sound.wrong();
       setStatus("wrong");
       if (!failed.current) { failed.current = true; report(false); }
@@ -75,6 +79,7 @@ export function usePuzzle(puzzle: Puzzle | null, onFirstResult: (solved: boolean
     }
     const next = [...uci, uciOf(m)];
     setHint(false);
+    setGood(move.slice(2, 4));
     if (next.length >= puzzle.moves.length || test.isCheckmate()) {
       setUci(next);
       setStatus(failed.current ? "failed" : "solved");
@@ -111,7 +116,7 @@ export function usePuzzle(puzzle: Puzzle | null, onFirstResult: (solved: boolean
   };
 
   const solverColor: "w" | "b" = puzzle ? (new Chess(puzzle.fen).turn() === "w" ? "b" : "w") : "w";
-  return { chess, uci, status, play, showSolution, useHint, hint, solverColor, setStatus, rev };
+  return { chess, uci, status, play, showSolution, useHint, hint, solverColor, setStatus, rev, good };
 }
 
 export function PuzzleBoard({ puzzle, state }: { puzzle: Puzzle; state: ReturnType<typeof usePuzzle> }) {
@@ -120,6 +125,8 @@ export function PuzzleBoard({ puzzle, state }: { puzzle: Puzzle; state: ReturnTy
   const myTurn = chess.turn() === solverColor && status !== "solved" && status !== "failed" && uci.length > 0;
   const expected = puzzle.moves[uci.length];
   const shapes: DrawShape[] = hint && expected ? [{ orig: expected.slice(0, 2) as Key, brush: "green" }] : [];
+  // A green tick in the corner of the square the correct move went to (drawn in the square's 100x100 frame).
+  if (state.good && status !== "failed") shapes.push({ orig: state.good as Key, customSvg: { html: TICK } });
   return (
     <Board
       fen={chess.fen()}

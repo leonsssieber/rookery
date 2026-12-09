@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   BOARD_THEMES, PIECE_KEYS, PIECE_SETS, clearPack, hasCustomBoard, hasCustomPieces, pieceKeyFromName,
-  savePack, setBoard, setPieces, useTheme, type CustomPack, type PieceKey,
+  savePack, setBoard, setPieces, setUi, UI_STYLES, useTheme, type CustomPack, type PieceKey,
 } from "../lib/theme";
 
 const MAX_PIECE = 1.5 * 1024 * 1024;
@@ -18,7 +18,7 @@ function readAsDataUrl(file: File): Promise<string> {
 
 /** Piece set, board colours and an uploaded pack. Stored on this device, so guests can use it too. */
 export function BoardLook() {
-  const { pieces, board, pack } = useTheme();
+  const { pieces, board, pack, ui } = useTheme();
   const [msg, setMsg] = useState("");
   const customPieces = hasCustomPieces();
   const customBoard = hasCustomBoard();
@@ -57,6 +57,12 @@ export function BoardLook() {
 
   return (
     <section className="card stack">
+      <h2>Look</h2>
+      <div className="mode-tabs ui-pick" role="radiogroup" aria-label="Interface style">
+        {UI_STYLES.map((u) => (
+          <button key={u.id} role="radio" aria-checked={ui === u.id} className={ui === u.id ? "active" : ""} onClick={() => setUi(u.id)}>{u.name}</button>
+        ))}
+      </div>
       <h2>Board and pieces</h2>
       <div className="swatches" role="radiogroup" aria-label="Pieces">
         {PIECE_SETS.map((s) => (

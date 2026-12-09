@@ -172,10 +172,10 @@ export default function Puzzles() {
         )}
 
         {puzzle && (!isRun || (run && !run.over)) && (
-          <div className={`puzzle-status ${state.status}`} role="status">
-            <span className="ic"><Icon name={state.status === "wrong" ? "cross" : state.status === "solved" ? "check" : state.status === "failed" ? "eye" : "next"} size={16} /></span>
+          <div className={`puzzle-status ${state.status}${state.status === "playing" && state.good ? " good" : ""}`} role="status">
+            <span className="ic"><Icon name={state.status === "wrong" ? "cross" : state.status === "solved" || (state.status === "playing" && state.good) ? "check" : state.status === "failed" ? "eye" : "next"} size={16} /></span>
             {state.uci.length === 0 ? "Opponent moves…" :
-              state.status === "playing" ? `${toMove} to move` :
+              state.status === "playing" ? (state.good ? "Correct, keep going" : `${toMove} to move`) :
               state.status === "wrong" ? "Incorrect, try again" :
               state.status === "solved" ? "Solved!" + (streak > 1 ? ` ${streak} in a row` : "") : "Solution shown"}
           </div>

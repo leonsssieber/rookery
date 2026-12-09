@@ -35,6 +35,14 @@ const ROLE: Record<string, string> = { K: "king", Q: "queen", R: "rook", B: "bis
 
 const KEY_P = "rookery.pieces";
 const KEY_B = "rookery.board";
+const KEY_UI = "rookery.ui";
+export const UI_STYLES = [
+  { id: "solid", name: "Solid" },
+  { id: "glass", name: "Glass" },
+] as const;
+export type UiStyle = (typeof UI_STYLES)[number]["id"];
+export const getUi = (): UiStyle => (localStorage.getItem(KEY_UI) === "glass" ? "glass" : "solid");
+export function setUi(id: UiStyle) { localStorage.setItem(KEY_UI, id); applyTheme(); notify(); }
 const listeners = new Set<() => void>();
 let pack: CustomPack = { pieces: {} };
 const notify = () => listeners.forEach((l) => l());
@@ -56,6 +64,7 @@ export function getBoard(): BoardTheme {
 
 export function applyTheme() {
   const root = document.documentElement;
+  root.dataset.ui = getUi();
   // Fall back to the built-in look until the uploaded pack has loaded (or if it is incomplete).
   const pieces = getPieces();
   root.dataset.pieces = pieces === "custom" && !hasCustomPieces() ? "rookery" : pieces;
@@ -132,5 +141,6 @@ export function useTheme() {
   const board = useSyncExternalStore(subscribe, getBoard);
   // Re-render when the pack changes too (the object identity changes on every save).
   const current = useSyncExternalStore(subscribe, getPack);
-  return { pieces, board, pack: current };
+  const ui = useSyncExternalStore(subscribe, getUi);
+  return { pieces, board, pack: current, ui };
 }
