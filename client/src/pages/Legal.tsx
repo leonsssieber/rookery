@@ -22,10 +22,11 @@ export function Privacy() {
       <p>{OPERATOR.name}, {OPERATOR.address}. Contact: {OPERATOR.email}.</p>
       <h2>What we store</h2>
       <ul>
-        <li><strong>Account:</strong> username, a hashed password (bcrypt; we can't read it), optional bio and country, sign-up date. Your username, bio and country are public.</li>
+        <li><strong>Account:</strong> username, a hashed password (bcrypt; we can't read it), optional bio and country, sign-up date, and your progress on the puzzle path. Your username, bio and country are public.</li>
         <li><strong>Games and ratings:</strong> moves of the games you play here, results, ratings and puzzle attempts. Games are public on your profile.</li>
         <li><strong>chess.com import (only if you use it):</strong> your chess.com username, title, country, ratings and the games you choose to import, read through chess.com's public API. These are shown on your profile.</li>
-        <li><strong>Reports and blocks</strong> you file against other players.</li>
+        <li><strong>Friends:</strong> your friends, the friend requests you send and receive, and (only if you enter them) the chess.com usernames of your chess.com friends, which we use only to match you with players who verified those chess.com accounts here. Your friends list and that chess.com list are visible only to you. Friends can see when you're online.</li>
+        <li><strong>Reports and blocks</strong> you file against other players. Blocking someone also ends a friendship with them.</li>
         <li><strong>On your device:</strong> your login token and preferences (sound, puzzle settings, a guest puzzle rating) in local storage. We use no tracking cookies, no analytics and no ads.</li>
       </ul>
       <p>We don't ask for your email address or real name. Guest players get a random name and nothing is stored about them beyond the games they play.</p>

@@ -56,6 +56,49 @@ export async function pickPuzzle(opts: { rating: number; theme?: string; spread?
   return list[Math.floor(Math.random() * list.length)];
 }
 
+/** A random unseen puzzle with a rating between min and max (one bucket is loaded per try, so wide ranges stay fast). */
+export async function pickInRange(opts: { min: number; max: number; theme?: string }): Promise<Puzzle | null> {
+  if (opts.theme === "generated") {
+    const own = (await loadOwn()).filter((p) => p.rating >= opts.min - 150 && p.rating <= opts.max + 150);
+    const all = own.length ? own : await loadOwn();
+    return all.length ? all[Math.floor(Math.random() * all.length)] : null;
+  }
+  const idx = await loadIndex();
+  const s = seen();
+  const buckets = idx.buckets.filter((b) => b.rating + 99 >= opts.min && b.rating <= opts.max);
+  // Shuffle the buckets so a wide range doesn't always draw from the same end.
+  const order = [...buckets].sort(() => Math.random() - 0.5);
+  for (const b of order.slice(0, 6)) {
+    const list = await loadBucket(b.rating);
+    const c = list.filter((p) => p.rating >= opts.min && p.rating <= opts.max && !s.has(p.id) && (!opts.theme || p.themes.includes(opts.theme)));
+    if (c.length) return c[Math.floor(Math.random() * c.length)];
+  }
+  return null;
+}
+
+// ---- Puzzle path: levels that start easy and climb slowly ----
+export const PATH_STEPS = 10; // puzzles to solve per level
+export const PATH_MAX = 30;
+/** Target rating of a level: level 1 is 400, each level about 85 points harder. */
+export const pathRating = (level: number) => Math.round(400 + (Math.min(level, PATH_MAX) - 1) * 85);
+const PATH_TIERS = ["Beginner", "Novice", "Club", "Strong club", "Expert", "Master"];
+export const pathTier = (level: number) => PATH_TIERS[Math.min(PATH_TIERS.length - 1, Math.floor((level - 1) / 5))];
+
+const PATH_KEY = "rookery.puzzlePath";
+export interface PathState { level: number; step: number }
+export function localPath(): PathState {
+  try { const v = JSON.parse(localStorage.getItem(PATH_KEY) || ""); if (v?.level) return v; } catch { /* */ }
+  return { level: 1, step: 0 };
+}
+export function saveLocalPath(p: PathState) { localStorage.setItem(PATH_KEY, JSON.stringify(p)); }
+/** Solved: one step forward, a full level moves you up. Wrong: one step back (never below the start of the level). */
+export function advancePath(p: PathState, solved: boolean): PathState & { levelUp: boolean } {
+  if (!solved) return { ...p, step: Math.max(0, p.step - 1), levelUp: false };
+  const step = p.step + 1;
+  if (step >= PATH_STEPS && p.level < PATH_MAX) return { level: p.level + 1, step: 0, levelUp: true };
+  return { level: p.level, step: Math.min(step, PATH_STEPS), levelUp: false };
+}
+
 export async function dailyPuzzle(): Promise<Puzzle> {
   const idx = await loadIndex();
   const d = new Date();
@@ -83,6 +126,7 @@ export const THEME_NAMES: Record<string, string> = {
   hookMate: "Hook mate", killBoxMate: "Kill-box mate", vukovicMate: "Vuković mate", operaMate: "Opera mate", pillsburysMate: "Pillsbury's mate",
   morphysMate: "Morphy's mate", cornerMate: "Corner mate", triangleMate: "Triangle mate", balestraMate: "Balestra mate", blindSwineMate: "Blind-swine mate",
   epauletteMate: "Epaulette mate", swallowstailMate: "Swallow's-tail mate",
+  discoveredCheck: "Discovered check", attackingF2F7: "Attacking f2 or f7", collinearMove: "Collinear move",
   generated: "Rookery originals",
 };
 

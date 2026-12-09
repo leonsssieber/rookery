@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate } from "react-router-dom";
-import { waitForServer } from "./lib/api";
+import { api, waitForServer } from "./lib/api";
+import { tcLabel } from "./lib/chess";
+import { emitAck } from "./lib/socket";
 import { useAuth } from "./lib/auth";
 import { getSocket } from "./lib/socket";
 import { Icon } from "./components/Icon";
 import Analysis from "./pages/Analysis";
 import Challenge from "./pages/Challenge";
 import Computer from "./pages/Computer";
+import Friends from "./pages/Friends";
 import Game from "./pages/Game";
 import Home from "./pages/Home";
 import Leaderboard from "./pages/Leaderboard";
@@ -49,6 +52,30 @@ export default function App() {
     return () => { s.off("game:active", onActive); s.off("game:start", onStart); };
   }, [user, navigate]);
 
+  // Friends: request count for the nav badge, and challenges from friends.
+  const registered = !!user && !user.guest;
+  const [requests, setRequests] = useState(0);
+  const [incoming, setIncoming] = useState<{ id: string; from: string; rating: number; tc: { initial: number; increment: number }; rated: boolean } | null>(null);
+  useEffect(() => {
+    if (!registered) { setRequests(0); return; }
+    const refresh = () => api("/friends/count").then((r) => setRequests(r.incoming)).catch(() => undefined);
+    void refresh();
+    const s = getSocket();
+    const onChallenge = (c: any) => setIncoming(c);
+    const onGone = ({ id }: { id: string }) => setIncoming((c) => (c?.id === id ? null : c));
+    s.on("friends:update", refresh);
+    s.on("challenge:incoming", onChallenge);
+    s.on("challenge:cancelled", onGone);
+    return () => { s.off("friends:update", refresh); s.off("challenge:incoming", onChallenge); s.off("challenge:cancelled", onGone); };
+  }, [registered, user?.id]);
+  const acceptIncoming = async () => {
+    if (!incoming) return;
+    const r = await emitAck("challenge:accept", { id: incoming.id }).catch((e) => ({ error: e.message }));
+    setIncoming(null);
+    if (r.id) navigate(`/game/${r.id}`);
+  };
+  const declineIncoming = () => { if (incoming) getSocket().emit("challenge:decline", { id: incoming.id }); setIncoming(null); };
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -58,6 +85,7 @@ export default function App() {
         </Link>
         <nav className="nav">
           {NAV.map((n) => <NavLink key={n.to} to={n.to}><Icon name={n.icon} />{n.label}</NavLink>)}
+          {registered && <NavLink to="/friends"><Icon name="friends" />Friends{requests > 0 && <span className="count-badge" aria-label={`${requests} friend requests`}>{requests}</span>}</NavLink>}
         </nav>
         <div className="side-user">
           {user && !user.guest ? (
@@ -83,6 +111,15 @@ export default function App() {
             You have a game in progress. <Link to={`/game/${activeGame}`} onClick={() => setActiveGame(null)}>Return to the game</Link>
           </div>
         )}
+        {incoming && (
+          <div className="banner banner-action challenge-pop" role="alert">
+            <span><strong>{incoming.from}</strong> ({incoming.rating}) challenges you to {tcLabel(incoming.tc)}{incoming.rated ? ", rated" : ""}.</span>
+            <span className="row gap">
+              <button className="btn btn-sm btn-primary" onClick={acceptIncoming}>Play</button>
+              <button className="btn btn-sm btn-ghost" onClick={declineIncoming}>Decline</button>
+            </span>
+          </div>
+        )}
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/play" element={<PlayOnline />} />
@@ -94,6 +131,7 @@ export default function App() {
           <Route path="/watch" element={<Watch />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/@/:name" element={<Profile />} />
+          <Route path="/friends" element={<Friends />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/login" element={<Login mode="login" />} />
           <Route path="/register" element={<Login mode="register" />} />

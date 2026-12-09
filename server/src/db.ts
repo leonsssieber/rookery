@@ -88,6 +88,35 @@ const SCHEMA = [
     blocked_id INTEGER NOT NULL,
     PRIMARY KEY (user_id, blocked_id)
   )`,
+  // Friends: one row per pair, always stored with a < b.
+  `CREATE TABLE IF NOT EXISTS friendships (
+    a INTEGER NOT NULL,
+    b INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (a, b)
+  )`,
+  `CREATE TABLE IF NOT EXISTS friend_requests (
+    from_id INTEGER NOT NULL,
+    to_id INTEGER NOT NULL,
+    via TEXT NOT NULL DEFAULT 'site',
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (from_id, to_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS friend_requests_to ON friend_requests(to_id)`,
+  // chess.com usernames a user says are their chess.com friends (chess.com's API has no friends list).
+  `CREATE TABLE IF NOT EXISTS chesscom_friends (
+    user_id INTEGER NOT NULL,
+    cc_username TEXT NOT NULL,
+    PRIMARY KEY (user_id, cc_username)
+  )`,
+  `CREATE INDEX IF NOT EXISTS chesscom_friends_name ON chesscom_friends(cc_username)`,
+  // Puzzle path progress (one row per user).
+  `CREATE TABLE IF NOT EXISTS puzzle_path (
+    user_id INTEGER PRIMARY KEY,
+    level INTEGER NOT NULL DEFAULT 1,
+    step INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`,
 ];
 
 export async function migrate() {

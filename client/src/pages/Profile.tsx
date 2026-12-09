@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { FriendButton } from "../components/FriendButton";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
@@ -80,7 +81,7 @@ export default function Profile() {
           <div><strong className="neg">{p.stats.losses}</strong><span>Lost</span></div>
         </div>
         <div className="profile-act">
-          {isMe ? <Link className="btn btn-sm" to="/settings">Edit profile</Link> : user && !user.guest && <ReportUser username={p.username} />}
+          {isMe ? <><Link className="btn btn-sm" to="/friends">Friends</Link><Link className="btn btn-sm" to="/settings">Edit profile</Link></> : user && !user.guest && <><FriendButton username={p.username} /><ReportUser username={p.username} /></>}
         </div>
       </section>
 
@@ -88,9 +89,9 @@ export default function Profile() {
         <div className="rating-strip" role="tablist" aria-label="Rating category">
           {CATS.map((c) => (
             <button key={c} role="tab" aria-selected={chartCat === c} className={`rating-chip ${chartCat === c ? "active" : ""}`} onClick={() => setChartCat(c)}
-              title={p.ratings[c].provisional ? "Provisional: \"?\" until more games are played" : undefined}>
+              title={p.ratings[c].provisional && p.ratings[c].games > 0 ? "Provisional rating: it settles after about 10–20 games" : undefined}>
               <span>{c[0].toUpperCase() + c.slice(1)}</span>
-              <strong>{p.ratings[c].rating}{p.ratings[c].provisional && <i className="prov">?</i>}</strong>
+              <strong>{p.ratings[c].rating}{p.ratings[c].provisional && p.ratings[c].games > 0 && <i className="prov">?</i>}</strong>
               <span className="small muted">{p.ratings[c].games} {c === "puzzle" ? "puzzles" : "games"}</span>
             </button>
           ))}

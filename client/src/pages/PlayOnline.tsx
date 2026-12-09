@@ -19,7 +19,7 @@ const CATS = ["Bullet", "Blitz", "Rapid", "Classical"] as const;
 const CAT_ICON: Record<string, string> = { Bullet: "bullet", Blitz: "bolt", Rapid: "timer", Classical: "hourglass" };
 const TC_KEY = "rookery.tc";
 const tcKey = (tc: { initial: number; increment: number }) => `${tc.initial}+${tc.increment}`;
-function savedTc() {
+export function savedTc() {
   const v = localStorage.getItem(TC_KEY);
   return QUICK_TCS.find((tc) => tcKey(tc) === v) ?? QUICK_TCS[6];
 }
@@ -161,6 +161,7 @@ export default function PlayOnline() {
                     {registered && <label className="check small"><input type="checkbox" checked={cRated} onChange={(e) => setCRated(e.target.checked)} /> Rated</label>}
                   </div>
                   <button className="btn" onClick={createChallenge}><Icon name="link" size={18} /> Create {tcLabel(tc)} link</button>
+                  {registered && <Link className="friends-link" to="/friends">Or challenge someone from your friends list</Link>}
                 </>
               ) : (
                 <>

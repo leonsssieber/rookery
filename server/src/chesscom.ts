@@ -5,6 +5,7 @@
 // by putting a code into their chess.com profile's "Location" field.
 import { randomBytes } from "node:crypto";
 import { all, get, run } from "./db.js";
+import { onChesscomVerified } from "./friends.js";
 import { saveRating, type Category } from "./users.js";
 
 const BASE = "https://api.chess.com/pub";
@@ -51,6 +52,8 @@ export async function verifyLink(userId: number) {
     return { error: `We couldn't find ${row.chesscom_code} in the Location field of your chess.com profile yet. It can take a few minutes for chess.com to update.` };
   }
   await run("UPDATE users SET chesscom_verified=1 WHERE id=?", [userId]);
+  // Players who listed this chess.com account as a friend get matched now.
+  await onChesscomVerified(userId).catch((e) => console.error("chess.com friend matching failed", e));
   return { ok: true };
 }
 

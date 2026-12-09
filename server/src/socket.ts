@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import { userExists, verifyToken, type Identity } from "./auth.js";
-import { all } from "./db.js";
+import { all, get } from "./db.js";
+import { areFriends } from "./friends.js";
 import { GameManager, PRESET_MESSAGES, type Color, type Player, type TimeControl } from "./games.js";
 import { categoryFor, getRating } from "./users.js";
 
@@ -27,11 +28,21 @@ async function toPlayer(id: Identity, tc: TimeControl): Promise<Player> {
   return { ...id, rating: Math.round(r.rating), provisional: r.rd > 110 };
 }
 
+// Who is connected, shared with the HTTP routes (friends' online status, notifications).
+const userSockets = new Map<number, Set<string>>();
+let ioRef: Server | null = null;
+export const isOnline = (userId: number) => (userSockets.get(userId)?.size ?? 0) > 0;
+/** Send an event to every open tab of one user. */
+export function notifyUser(userId: number, event: string, data: unknown = {}) {
+  if (!ioRef) return;
+  for (const sid of userSockets.get(userId) || []) ioRef.to(sid).emit(event, data);
+}
+
 export function setupSockets(io: Server, siteName: string) {
+  ioRef = io;
   const manager = new GameManager(io, siteName);
   const seeks = new Map<string, Seek>(); // by socket id
   const challenges = new Map<string, Challenge>();
-  const userSockets = new Map<number, Set<string>>();
 
   const lobbyStats = () => ({ online: io.engine.clientsCount, playing: [...manager.games.values()].filter((g) => !g.end).length * 2, seeking: seeks.size });
 
@@ -124,8 +135,17 @@ export function setupSockets(io: Server, siteName: string) {
         createdAt: Date.now(),
         to: typeof to === "string" && to ? to.toLowerCase() : undefined,
       };
+      // A challenge sent to a named player pops up for them, but only between friends (no spam from strangers).
+      let target: { id: number } | undefined;
+      if (c.to) {
+        if (identity.guest) return ack?.({ error: "Log in to challenge a friend" });
+        target = await get<any>("SELECT id FROM users WHERE username=?", [c.to]).then((u) => (u ? { id: Number(u.id) } : undefined));
+        if (!target) return ack?.({ error: "User not found" });
+        if (!(await areFriends(identity.id, target.id))) return ack?.({ error: "You can only challenge friends directly" });
+      }
       challenges.set(c.id, c);
       socket.join(`challenge:${c.id}`);
+      if (target) notifyUser(target.id, "challenge:incoming", { id: c.id, from: c.from.username, rating: c.from.rating, tc: c.tc, rated: c.rated });
       ack?.({ ok: true, id: c.id });
     });
 
@@ -138,6 +158,13 @@ export function setupSockets(io: Server, siteName: string) {
     socket.on("challenge:cancel", ({ id }: any) => {
       const c = challenges.get(String(id));
       if (c && c.from.id === identity.id) { challenges.delete(c.id); io.to(`challenge:${c.id}`).emit("challenge:cancelled", { id: c.id }); }
+    });
+
+    socket.on("challenge:decline", ({ id }: any) => {
+      const c = challenges.get(String(id));
+      if (!c || c.to !== identity.username.toLowerCase()) return;
+      challenges.delete(c.id);
+      io.to(`challenge:${c.id}`).emit("challenge:declined", { id: c.id, by: identity.username });
     });
 
     socket.on("challenge:accept", async ({ id }: any, ack?: Function) => {

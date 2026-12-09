@@ -4,31 +4,40 @@ import { Icon } from "../components/Icon";
 import { PuzzleBoard, usePuzzle } from "../components/PuzzleBoard";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { dailyPuzzle, loadIndex, loadOwn, localPuzzleRating, markSeen, pickPuzzle, themeName, updateLocalPuzzleRating, type Puzzle } from "../lib/puzzles";
+import { advancePath, dailyPuzzle, loadIndex, localPath, localPuzzleRating, markSeen, pathRating, pathTier, PATH_MAX, PATH_STEPS, pickInRange, pickPuzzle, saveLocalPath, themeName, updateLocalPuzzleRating, type PathState, type Puzzle } from "../lib/puzzles";
 
-type Mode = "rated" | "daily" | "themes" | "originals" | "timed" | "survival";
-const DIFFICULTY = [
-  { key: "easiest", label: "Easiest", offset: -600 },
-  { key: "easier", label: "Easier", offset: -300 },
-  { key: "normal", label: "Normal", offset: 0 },
-  { key: "harder", label: "Harder", offset: 300 },
-  { key: "hardest", label: "Hardest", offset: 600 },
-];
+type Mode = "rated" | "path" | "custom" | "daily" | "timed" | "survival";
+// Custom practice: a rating range relative to yours, any rating, or one you type in.
+const RANGES = [
+  { key: "near", label: "Around my rating", rel: [-100, 100] },
+  { key: "easier", label: "Easier", rel: [-450, -150] },
+  { key: "much-easier", label: "Much easier", rel: [-900, -450] },
+  { key: "harder", label: "Harder", rel: [150, 450] },
+  { key: "much-harder", label: "Much harder", rel: [450, 900] },
+  { key: "any", label: "Any rating (random)", abs: [400, 3000] },
+  { key: "range", label: "Choose a range…" },
+] as const;
 const MODES: { key: Mode; label: string; text: string }[] = [
   { key: "rated", label: "Rated", text: "Puzzles at your level; your rating moves up and down" },
+  { key: "path", label: "Path", text: "Start easy and climb one level at a time" },
+  { key: "custom", label: "Custom", text: "Pick a rating range and a theme; unrated" },
   { key: "daily", label: "Daily", text: "One puzzle for everyone, new every day" },
-  { key: "themes", label: "Themes", text: "Train one pattern: forks, pins, mates…" },
-  { key: "originals", label: "Originals", text: "Found by our own Stockfish generator; ratings are estimates" },
   { key: "timed", label: "3 min", text: "Solve as many as you can in 3 minutes" },
   { key: "survival", label: "Survival", text: "No clock; three mistakes and it's over" },
 ];
+const num = (k: string, d: number) => { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) && v > 0 ? v : d; };
 
 export default function Puzzles() {
   const { user } = useAuth();
   const registered = !!user && !user.guest;
-  const [mode, setMode] = useState<Mode>("rated");
-  const [difficulty, setDifficulty] = useState(() => localStorage.getItem("rookery.puzzleDifficulty") || "normal");
-  const [theme, setTheme] = useState(() => localStorage.getItem("rookery.puzzleTheme") || "fork");
+  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem("rookery.puzzleMode") as Mode) || "rated");
+  const [range, setRange] = useState(() => localStorage.getItem("rookery.puzzleRange") || "near");
+  const [rMin, setRMin] = useState(() => num("rookery.puzzleMin", 1000));
+  const [rMax, setRMax] = useState(() => num("rookery.puzzleMax", 1400));
+  const [theme, setTheme] = useState(() => localStorage.getItem("rookery.puzzleTheme") || "");
+  const [path, setPath] = useState<PathState>(localPath);
+  const [levelUp, setLevelUp] = useState(false);
+  const [empty, setEmpty] = useState(false);
   const [themes, setThemes] = useState<[string, number][]>([]);
   const [rating, setRating] = useState<number>(() => localPuzzleRating().rating);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
@@ -41,27 +50,33 @@ export default function Puzzles() {
 
   useEffect(() => {
     loadIndex().then((i) => { setThemes(Object.entries(i.themes).sort((a, b) => b[1] - a[1])); });
-    if (registered) api("/puzzles/stats").then((s) => setRating(s.rating)).catch(() => undefined);
+    if (registered) {
+      api("/puzzles/stats").then((s) => setRating(s.rating)).catch(() => undefined);
+      api("/puzzles/path").then(setPath).catch(() => undefined);
+    }
   }, [registered]);
 
-  const offset = DIFFICULTY.find((d) => d.key === difficulty)?.offset ?? 0;
+  const customRange = (): [number, number] => {
+    const r = RANGES.find((x) => x.key === range) ?? RANGES[0];
+    if ("rel" in r) return [Math.max(400, rating + r.rel[0]), Math.max(500, rating + r.rel[1])];
+    if ("abs" in r) return [r.abs[0], r.abs[1]];
+    return [Math.min(rMin, rMax), Math.max(rMin, rMax)];
+  };
 
   const next = useCallback(async (m: Mode = mode, runLevel?: number) => {
-    setLastDiff(null);
-    let p: Puzzle;
+    setLastDiff(null); setLevelUp(false); setEmpty(false);
+    let p: Puzzle | null;
     if (m === "daily") p = await dailyPuzzle();
-    else if (m === "originals") {
-      const own = await loadOwn();
-      if (!own.length) { setPuzzle(null); return; }
-      const near = own.filter((x) => Math.abs(x.rating - (rating + offset)) < 400);
-      const list = near.length ? near : own;
-      p = list[Math.floor(Math.random() * list.length)];
-    } else if (m === "timed" || m === "survival") p = await pickPuzzle({ rating: runLevel ?? 600, spread: 150 });
-    else p = await pickPuzzle({ rating: rating + offset, theme: m === "themes" ? theme : undefined, spread: 150 });
+    else if (m === "path") { const t = pathRating(path.level); p = await pickInRange({ min: t - 100, max: t + 100 }); }
+    else if (m === "custom") { const [min, max] = customRange(); p = await pickInRange({ min, max, theme: theme || undefined }); }
+    else if (m === "timed" || m === "survival") p = await pickPuzzle({ rating: runLevel ?? 600, spread: 150 });
+    else p = await pickPuzzle({ rating, spread: 150 });
+    if (!p) setEmpty(true);
     setPuzzle(p);
-  }, [mode, rating, offset, theme]);
+  }, [mode, rating, theme, range, rMin, rMax, path.level]);
 
-  useEffect(() => { if (mode !== "timed" && mode !== "survival") void next(mode); else { setPuzzle(null); setRun(null); } }, [mode, theme, difficulty]);
+  const chooseMode = (m: Mode) => { setMode(m); localStorage.setItem("rookery.puzzleMode", m); };
+  useEffect(() => { if (mode !== "timed" && mode !== "survival") void next(mode); else { setPuzzle(null); setRun(null); } }, [mode, theme, range]);
 
   useEffect(() => {
     if (!run?.endsAt || run.over) return;
@@ -97,7 +112,15 @@ export default function Puzzles() {
       return;
     }
     setStreak((s) => (solved ? s + 1 : 0));
-    if (mode === "rated" || mode === "themes") {
+    if (mode === "path") {
+      const r = registered ? await api("/puzzles/path", { body: { puzzleId: puzzle.id, solved } }).catch(() => null) : null;
+      const out = r && !r.error ? r : advancePath(path, solved);
+      const st = { level: out.level, step: out.step };
+      setPath(st); if (!registered) saveLocalPath(st);
+      setLevelUp(!!out.levelUp);
+      return;
+    }
+    if (mode === "rated") {
       if (registered) {
         const r = await api("/puzzles/result", { body: { puzzleId: puzzle.id, rating: puzzle.rating, solved } }).catch(() => null);
         if (r) { setRating(r.rating); setLastDiff(r.rated ? r.diff : null); }
@@ -106,7 +129,7 @@ export default function Puzzles() {
         setRating(r.rating); setLastDiff(r.diff);
       }
     }
-  }, [puzzle, mode, registered, next]);
+  }, [puzzle, mode, registered, next, path]);
 
   const state = usePuzzle(puzzle, onResult);
   const autoNext = useRef(localStorage.getItem("rookery.autoNext") === "on");
@@ -141,8 +164,8 @@ export default function Puzzles() {
                 <p className="muted">Best: {localStorage.getItem(`rookery.best.${mode}`) || 0}</p>
                 <button className="btn btn-primary" onClick={startRun}>{run?.over ? "Try again" : "Start"}</button>
               </div>
-            ) : mode === "originals" ? (
-              <p className="muted">No original puzzles yet.</p>
+            ) : empty ? (
+              <p className="muted">No new puzzles in this range{theme ? " with this theme" : ""}. Try a wider range.</p>
             ) : <p className="muted">Loading puzzle…</p>}
           </div>
         )}
@@ -152,11 +175,20 @@ export default function Puzzles() {
         <h1 className="panel-head"><Icon name="puzzle" size={26} /> Puzzles</h1>
         <div className="mode-tabs" role="tablist">
           {MODES.map((m) => (
-            <button key={m.key} role="tab" title={m.text} aria-selected={mode === m.key} className={mode === m.key ? "active" : ""} onClick={() => setMode(m.key)}>{m.label}</button>
+            <button key={m.key} role="tab" title={m.text} aria-selected={mode === m.key} className={mode === m.key ? "active" : ""} onClick={() => chooseMode(m.key)}>{m.label}</button>
           ))}
         </div>
 
-        {(mode === "rated" || mode === "themes") && (
+        {mode === "path" && (
+          <div className="path-box">
+            <div className="path-head"><strong>Level {path.level}</strong> <span className="muted">{pathTier(path.level)} · about {pathRating(path.level)}</span></div>
+            <div className="path-steps" aria-label={`${path.step} of ${PATH_STEPS} solved in this level`}>
+              {Array.from({ length: PATH_STEPS }, (_, i) => <i key={i} className={i < path.step ? "done" : ""} />)}
+            </div>
+            <p className="small muted">{levelUp ? <strong className="pos">Level up! Welcome to level {path.level}.</strong> : path.level >= PATH_MAX && path.step >= PATH_STEPS ? "You finished the path." : `Solve ${PATH_STEPS - path.step} more to reach level ${path.level + 1}. A miss costs one step.`}</p>
+          </div>
+        )}
+        {mode === "rated" && (
           <div className="rating-big">
             <small>Rating</small>
             <strong>{rating}</strong>
@@ -188,16 +220,33 @@ export default function Puzzles() {
         )}
 
         <div className="panel-foot">
-          {(mode === "rated" || mode === "themes" || mode === "originals") && (
-            <div className="puzzle-opts">
-              <select aria-label="Difficulty" value={difficulty} onChange={(e) => { setDifficulty(e.target.value); localStorage.setItem("rookery.puzzleDifficulty", e.target.value); }}>
-                {DIFFICULTY.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-              </select>
-              {mode === "themes" && (
-                <select aria-label="Theme" value={theme} onChange={(e) => { setTheme(e.target.value); localStorage.setItem("rookery.puzzleTheme", e.target.value); }}>
+          {mode === "custom" && (
+            <div className="custom-opts">
+              <p className="small muted">Practice: these puzzles don't change your rating.</p>
+              <label className="small">Rating
+                <select value={range} onChange={(e) => { setRange(e.target.value); localStorage.setItem("rookery.puzzleRange", e.target.value); }}>
+                  {RANGES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+                </select>
+              </label>
+              {range === "range" && (
+                <div className="range-row">
+                  <input type="number" min={400} max={3000} step={50} value={rMin} aria-label="Lowest rating" onChange={(e) => { setRMin(Number(e.target.value)); localStorage.setItem("rookery.puzzleMin", e.target.value); }} />
+                  <span className="muted">to</span>
+                  <input type="number" min={400} max={3000} step={50} value={rMax} aria-label="Highest rating" onChange={(e) => { setRMax(Number(e.target.value)); localStorage.setItem("rookery.puzzleMax", e.target.value); }} />
+                  <button className="btn btn-sm" onClick={() => next()}>Go</button>
+                </div>
+              )}
+              <label className="small">Theme
+                <select value={theme} onChange={(e) => { setTheme(e.target.value); localStorage.setItem("rookery.puzzleTheme", e.target.value); }}>
+                  <option value="">All themes</option>
+                  <option value="generated">Rookery originals</option>
                   {themes.filter(([t]) => t !== "generated").map(([t]) => <option key={t} value={t}>{themeName(t)}</option>)}
                 </select>
-              )}
+              </label>
+            </div>
+          )}
+          {(mode === "rated" || mode === "custom" || mode === "path") && (
+            <div className="puzzle-opts">
               <label className="check small" title="Jump to the next puzzle after solving">
                 <input type="checkbox" defaultChecked={autoNext.current} onChange={(e) => { autoNext.current = e.target.checked; localStorage.setItem("rookery.autoNext", e.target.checked ? "on" : "off"); }} />
                 Auto next

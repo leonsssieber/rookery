@@ -5,6 +5,7 @@ import { importData, seedRatings, startLink, verifyLink } from "./chesscom.js";
 import { all, get, run } from "./db.js";
 import type { GameManager } from "./games.js";
 import { updateRating } from "./glicko.js";
+import { acceptRequest, chesscomSuggestions, dropOnBlock, getChesscomFriends, incomingCount, listFriends, relation, removeRelation, sendRequest, setChesscomFriends } from "./friends.js";
 import { puzzleRating } from "./puzzles.js";
 import { CATEGORIES, getRating, isOffensive, publicProfile, saveRating } from "./users.js";
 
@@ -61,7 +62,11 @@ export function apiRouter(manager: GameManager) {
     const games = await all("SELECT * FROM games WHERE white_id=? OR black_id=? OR owner_id=?", [id, id, id]);
     const puzzles = await all("SELECT puzzle_id, solved, rating_after, created_at FROM puzzle_attempts WHERE user_id=?", [id]);
     res.setHeader("Content-Disposition", `attachment; filename="${user.username}-data.json"`);
-    res.json({ exportedAt: new Date().toISOString(), user, ratings, games, puzzles });
+    const friends = await listFriends(id);
+    const chesscomFriends = await getChesscomFriends(id);
+    const puzzlePath = await get("SELECT level, step, updated_at FROM puzzle_path WHERE user_id=?", [id]);
+    res.json({ exportedAt: new Date().toISOString(), user, ratings, games, puzzles, puzzlePath: puzzlePath || null,
+      friends: { friends: friends.friends.map((f) => ({ username: f.username, since: f.since })), incoming: friends.incoming, outgoing: friends.outgoing, chesscomFriends } });
   }));
   // Account deletion (required by the App Store and GDPR)
   r.delete("/me", requireUser, authLimiter, wrap(async (req, res) => {
@@ -70,6 +75,10 @@ export function apiRouter(manager: GameManager) {
     await run("DELETE FROM ratings WHERE user_id=?", [id]);
     await run("DELETE FROM puzzle_attempts WHERE user_id=?", [id]);
     await run("DELETE FROM blocks WHERE user_id=? OR blocked_id=?", [id, id]);
+    await run("DELETE FROM friendships WHERE a=? OR b=?", [id, id]);
+    await run("DELETE FROM friend_requests WHERE from_id=? OR to_id=?", [id, id]);
+    await run("DELETE FROM chesscom_friends WHERE user_id=?", [id]);
+    await run("DELETE FROM puzzle_path WHERE user_id=?", [id]);
     await run("DELETE FROM reports WHERE reporter_id=?", [id]);
     await run("DELETE FROM games WHERE owner_id=?", [id]); // imported + computer games
     // Opponents keep their games, but our name is removed.
@@ -171,6 +180,30 @@ export function apiRouter(manager: GameManager) {
     res.json({ rating: Math.round(r2.rating), total: Number(s?.total || 0), solved: Number(s?.solved || 0) });
   }));
 
+  // Puzzle path: levels from easy to hard. Same rules as client/src/lib/puzzles.ts (advancePath).
+  const PATH_STEPS = 10, PATH_MAX = 30;
+  const pathRating = (level: number) => 400 + (Math.min(level, PATH_MAX) - 1) * 85;
+  const getPath = async (id: number) => {
+    const row = await get<any>("SELECT level, step FROM puzzle_path WHERE user_id=?", [id]);
+    return row ? { level: Number(row.level), step: Number(row.step) } : { level: 1, step: 0 };
+  };
+  r.get("/puzzles/path", requireUser, wrap(async (req, res) => res.json(await getPath(me(req).id))));
+  r.post("/puzzles/path", requireUser, wrap(async (req, res) => {
+    const id = me(req).id;
+    const cur = await getPath(id);
+    const pr = puzzleRating(String(req.body?.puzzleId || "").slice(0, 32));
+    // Only puzzles near the current level count, so the path can't be skipped with easy puzzles.
+    if (!pr || Math.abs(pr - pathRating(cur.level)) > 250) return res.status(400).json({ error: "That puzzle isn't part of your current level" });
+    const solved = !!req.body?.solved;
+    let next = { ...cur, levelUp: false };
+    if (!solved) next.step = Math.max(0, cur.step - 1);
+    else if (cur.step + 1 >= PATH_STEPS && cur.level < PATH_MAX) next = { level: cur.level + 1, step: 0, levelUp: true };
+    else next.step = Math.min(PATH_STEPS, cur.step + 1);
+    await run("INSERT INTO puzzle_path (user_id, level, step, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET level=excluded.level, step=excluded.step, updated_at=excluded.updated_at",
+      [id, next.level, next.step, Date.now()]);
+    res.json(next);
+  }));
+
   // ---------- chess.com import ----------
   r.post("/import/chesscom/link", requireUser, importLimiter, wrap(async (req, res) => {
     const out = await startLink(me(req).id, req.body?.username);
@@ -196,6 +229,48 @@ export function apiRouter(manager: GameManager) {
     res.json({ ok: true });
   }));
 
+  // ---------- Friends ----------
+  const friendLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 60, message: { error: "Too many friend requests, try again later" } });
+  const userId = async (name: unknown) => {
+    const u = await get<any>("SELECT id FROM users WHERE username=?", [String(name || "").slice(0, 30)]);
+    return u ? Number(u.id) : null;
+  };
+  r.get("/friends", requireUser, wrap(async (req, res) => res.json(await listFriends(me(req).id))));
+  r.get("/friends/count", requireUser, wrap(async (req, res) => res.json({ incoming: await incomingCount(me(req).id) })));
+  r.get("/friends/relation/:name", requireUser, wrap(async (req, res) => {
+    const id = await userId(req.params.name);
+    if (!id) return res.status(404).json({ error: "User not found" });
+    res.json({ relation: await relation(me(req).id, id) });
+  }));
+  r.post("/friends/request", requireUser, friendLimiter, wrap(async (req, res) => {
+    const id = await userId(req.body?.username);
+    if (!id) return res.status(404).json({ error: "User not found" });
+    const out = await sendRequest(me(req).id, id);
+    res.status("error" in out ? 400 : 200).json(out);
+  }));
+  r.post("/friends/accept", requireUser, wrap(async (req, res) => {
+    const id = await userId(req.body?.username);
+    if (!id) return res.status(404).json({ error: "User not found" });
+    const out = await acceptRequest(me(req).id, id);
+    res.status("error" in out ? 400 : 200).json(out);
+  }));
+  r.post("/friends/remove", requireUser, wrap(async (req, res) => {
+    const id = await userId(req.body?.username);
+    if (!id) return res.status(404).json({ error: "User not found" });
+    res.json(await removeRelation(me(req).id, id));
+  }));
+  r.get("/friends/chesscom", requireUser, wrap(async (req, res) => {
+    res.json({ names: await getChesscomFriends(me(req).id), suggestions: await chesscomSuggestions(me(req).id) });
+  }));
+  r.put("/friends/chesscom", requireUser, friendLimiter, wrap(async (req, res) => res.json(await setChesscomFriends(me(req).id, req.body?.names))));
+  // Find players by name (registered users only; prefix match, at most 10).
+  r.get("/users-search", wrap(async (req, res) => {
+    const q = String(req.query.q || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20);
+    if (q.length < 2) return res.json({ users: [] });
+    const rows = await all<any>("SELECT username FROM users WHERE username LIKE ? ORDER BY LENGTH(username), username LIMIT 10", [q + "%"]);
+    res.json({ users: rows.map((r) => r.username) });
+  }));
+
   // ---------- Safety: report & block ----------
   r.post("/report", requireUser, wrap(async (req, res) => {
     const target = String(req.body?.username || "").slice(0, 30);
@@ -208,7 +283,10 @@ export function apiRouter(manager: GameManager) {
     const t = await get<any>("SELECT id FROM users WHERE username=?", [String(req.body?.username || "")]);
     if (!t) return res.status(404).json({ error: "User not found" });
     if (req.body?.unblock) await run("DELETE FROM blocks WHERE user_id=? AND blocked_id=?", [me(req).id, Number(t.id)]);
-    else await run("INSERT OR IGNORE INTO blocks (user_id, blocked_id) VALUES (?,?)", [me(req).id, Number(t.id)]);
+    else {
+      await run("INSERT OR IGNORE INTO blocks (user_id, blocked_id) VALUES (?,?)", [me(req).id, Number(t.id)]);
+      await dropOnBlock(me(req).id, Number(t.id));
+    }
     res.json({ ok: true });
   }));
 

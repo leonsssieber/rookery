@@ -52,7 +52,7 @@ export default function Home() {
               {(["bullet", "blitz", "rapid", "classical", "puzzle"] as const).map((c) => (
                 <Link key={c} to={c === "puzzle" ? "/puzzles" : "/play"} className="rating-chip">
                   <span>{c[0].toUpperCase() + c.slice(1)}</span>
-                  <strong>{me.ratings[c].rating}{me.ratings[c].provisional ? "?" : ""}</strong>
+                  <strong>{me.ratings[c].rating}{me.ratings[c].provisional && me.ratings[c].games > 0 ? "?" : ""}</strong>
                 </Link>
               ))}
             </div>

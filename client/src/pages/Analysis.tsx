@@ -8,7 +8,33 @@ import { NavButtons } from "../components/MoveList";
 import { api } from "../lib/api";
 import { dests, isPromotion, sideOf } from "../lib/chess";
 import { Engine, evalToBar, formatEval, type EngineLine } from "../lib/engine";
+import { badgeSvg, CLASS_COLOR, CLASS_LABEL, CLASS_PHRASE, CLASS_ORDER, classify, moveAccuracy, squareBadge, winPct, type MoveClass, type ReviewedMove } from "../lib/review";
 import { playMoveSound } from "../lib/sound";
+
+const Badge = ({ cls, size = 16 }: { cls: MoveClass; size?: number }) => <span className="cls-badge" title={CLASS_LABEL[cls]} dangerouslySetInnerHTML={{ __html: badgeSvg(cls, size) }} />;
+
+/** White's winning chance over the game; click to jump to a move. */
+function EvalGraph({ evals, review, ply, setPly }: { evals: number[]; review: Review; ply: number; setPly: (n: number) => void }) {
+  const w = 600, h = 96, n = evals.length;
+  if (n < 2) return null;
+  const x = (i: number) => (i / (n - 1)) * w;
+  const y = (cp: number) => h - (winPct(Math.max(-1500, Math.min(1500, cp))) / 100) * h;
+  const line = evals.map((e, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(e).toFixed(1)}`).join(" ");
+  const onClick = (ev: React.MouseEvent<SVGSVGElement>) => {
+    const r = ev.currentTarget.getBoundingClientRect();
+    setPly(Math.max(0, Math.min(n - 1, Math.round(((ev.clientX - r.left) / r.width) * (n - 1)))));
+  };
+  return (
+    <svg className="eval-graph" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" onClick={onClick} role="img" aria-label="Evaluation over the game">
+      <path d={`${line} L${w},${h} L0,${h} Z`} className="eg-white" />
+      <line x1={0} x2={w} y1={h / 2} y2={h / 2} className="eg-mid" />
+      {ply > 0 && <line x1={x(ply)} x2={x(ply)} y1={0} y2={h} className="eg-now" />}
+      {review.map((r, i) => (r.cls === "blunder" || r.cls === "mistake" || r.cls === "inaccuracy") && (
+        <circle key={i} cx={x(i + 1)} cy={y(evals[i + 1])} r={r.cls === "inaccuracy" ? 3.2 : 4.2} fill={CLASS_COLOR[r.cls]} className="eg-dot" />
+      ))}
+    </svg>
+  );
+}
 
 interface Line { startFen: string; uci: string[]; headers: Record<string, string> }
 
@@ -31,9 +57,9 @@ function parseInput(text: string): Line | string {
   return { startFen, uci: c.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion || "")), headers };
 }
 
-type Review = { cls: string; loss: number }[];
-const CLASS_LABEL: Record<string, string> = { best: "Best", good: "Good", inaccuracy: "Inaccuracy", mistake: "Mistake", blunder: "Blunder" };
-const winPct = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+type Review = ReviewedMove[];
+// Deep enough to see short combinations; about 0.3–1 s per position in the browser.
+const REVIEW_DEPTH = 16;
 const toCp = (l?: Pick<EngineLine, "cp" | "mate">) => (!l ? 0 : l.mate !== null ? (l.mate > 0 ? 10000 : -10000) : l.cp ?? 0);
 
 export default function Analysis() {
@@ -47,6 +73,7 @@ export default function Analysis() {
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const [review, setReview] = useState<Review | null>(null);
+  const [evals, setEvals] = useState<number[]>([]);
   const [reviewProgress, setReviewProgress] = useState<number | null>(null);
   const engine = useRef<Engine | null>(null);
   const reviewEngine = useRef<Engine | null>(null);
@@ -115,7 +142,7 @@ export default function Analysis() {
     // Moving the same move as the main line just steps forward
     if (line.uci[ply] === uci) { setPly(ply + 1); return; }
     setLine({ ...line, uci: newUci });
-    setReview(null);
+    setReview(null); setEvals([]);
     setPly(ply + 1);
   };
 
@@ -130,46 +157,61 @@ export default function Analysis() {
 
   const best = lines[0];
   const shapes: DrawShape[] = best?.pv[0] ? [{ orig: best.pv[0].slice(0, 2) as Key, dest: best.pv[0].slice(2, 4) as Key, brush: "blue" }] : [];
+  // Review: a badge on the square the move went to, and a green arrow for the better move after a mistake.
+  const cur = review && ply > 0 ? review[ply - 1] : null;
+  const reviewShapes: DrawShape[] = [];
+  if (cur) {
+    reviewShapes.push({ orig: line.uci[ply - 1].slice(2, 4) as Key, customSvg: { html: squareBadge(cur.cls) } });
+    if ((cur.cls === "inaccuracy" || cur.cls === "mistake" || cur.cls === "blunder") && cur.bestUci)
+      reviewShapes.push({ orig: cur.bestUci.slice(0, 2) as Key, dest: cur.bestUci.slice(2, 4) as Key, brush: "yellow" });
+  }
 
   const runReview = async () => {
     if (!positions.san.length) return;
     reviewEngine.current?.destroy();
     const e = new Engine();
     reviewEngine.current = e;
-    const evals: number[] = [];
+    const ev: number[] = [];
+    const bestMoves: (string | null)[] = [];
     setReviewProgress(0);
     for (let i = 0; i < positions.fens.length; i++) {
       const c = new Chess(positions.fens[i]);
-      if (c.isCheckmate()) evals.push(c.turn() === "w" ? -10000 : 10000);
-      else if (c.isGameOver()) evals.push(0);
+      if (c.isCheckmate()) { ev.push(c.turn() === "w" ? -10000 : 10000); bestMoves.push(null); }
+      else if (c.isGameOver()) { ev.push(0); bestMoves.push(null); }
       else {
-        const r = await e.analyse(positions.fens[i], { multipv: 1, depth: 12 }, () => undefined);
-        evals.push(toCp(r[0]));
+        const r = await e.analyse(positions.fens[i], { multipv: 1, depth: REVIEW_DEPTH }, () => undefined);
+        ev.push(toCp(r[0]));
+        bestMoves.push(r[0]?.pv[0] ?? null);
       }
       setReviewProgress(Math.round(((i + 1) / positions.fens.length) * 100));
     }
     const res: Review = [];
     for (let i = 0; i < positions.san.length; i++) {
-      const whiteMoved = new Chess(positions.fens[i]).turn() === "w";
-      const before = whiteMoved ? winPct(evals[i]) : 100 - winPct(evals[i]);
-      const after = whiteMoved ? winPct(evals[i + 1]) : 100 - winPct(evals[i + 1]);
+      const c = new Chess(positions.fens[i]);
+      const whiteMoved = c.turn() === "w";
+      const before = whiteMoved ? winPct(ev[i]) : 100 - winPct(ev[i]);
+      const after = whiteMoved ? winPct(ev[i + 1]) : 100 - winPct(ev[i + 1]);
       const loss = Math.max(0, before - after);
-      const cls = loss < 2 ? "best" : loss < 6 ? "good" : loss < 12 ? "inaccuracy" : loss < 22 ? "mistake" : "blunder";
-      res.push({ cls, loss });
+      const bestUci = bestMoves[i];
+      let bestSan: string | null = null;
+      if (bestUci) { try { bestSan = c.move({ from: bestUci.slice(0, 2), to: bestUci.slice(2, 4), promotion: bestUci[4] }).san; } catch { /* */ } }
+      const forced = new Chess(positions.fens[i]).moves().length === 1;
+      res.push({ cls: classify(loss, bestUci === line.uci[i], forced), loss, bestUci, bestSan, evalAfter: ev[i + 1] });
     }
+    setEvals(ev);
     setReview(res);
     setReviewProgress(null);
     e.destroy();
     reviewEngine.current = null;
   };
 
+  const startWhite = new Chess(line.startFen).turn() === "w";
+  /** Moves of one side: 0 = White, 1 = Black. */
+  const sideMoves = (color: 0 | 1) => (review || []).filter((_, i) => (i + (startWhite ? 0 : 1)) % 2 === color);
   const accuracy = (color: 0 | 1) => {
-    if (!review) return null;
-    const startW = new Chess(line.startFen).turn() === "w" ? 0 : 1;
-    const own = review.filter((_, i) => (i + startW) % 2 === color);
+    const own = sideMoves(color);
     if (!own.length) return null;
-    const acc = own.reduce((s, r) => s + Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * r.loss) - 3.1669)), 0) / own.length;
-    return acc.toFixed(1);
+    return (own.reduce((s, r) => s + moveAccuracy(r.loss), 0) / own.length).toFixed(1);
   };
 
   const pgnText = () => {
@@ -197,7 +239,7 @@ export default function Analysis() {
           )}
           <Board fen={fen} orientation={orientation} turnColor={sideOf(chess.turn())} movableColor="both" dests={legal}
             lastMove={ply > 0 ? [line.uci[ply - 1].slice(0, 2), line.uci[ply - 1].slice(2, 4)] : undefined}
-            check={chess.inCheck()} shapes={engineOn ? shapes : []} onMove={onMove} isPromotion={(f, t) => isPromotion(chess, f, t)} />
+            check={chess.inCheck()} shapes={[...(engineOn && !cur ? shapes : []), ...reviewShapes]} onMove={onMove} isPromotion={(f, t) => isPromotion(chess, f, t)} />
         </div>
         {line.headers.White && <div className="player-bar"><div className="pname">{flip ? line.headers.Black : line.headers.White} <span className="muted">{flip ? line.headers.BlackElo : line.headers.WhiteElo}</span></div></div>}
       </div>
@@ -227,7 +269,9 @@ export default function Analysis() {
             return (
               <span key={i} className="mv-inline">
                 {(isWhite || i === 0) && <span className="mv-no">{moveNo}.{!isWhite && ".."}</span>}
-                <button className={`mv ${ply === i + 1 ? "active" : ""} ${cls ? `cls-${cls}` : ""}`} onClick={() => setPly(i + 1)} title={cls ? CLASS_LABEL[cls] : undefined}>{s}</button>
+                <button className={`mv ${ply === i + 1 ? "active" : ""} ${cls ? `cls-${cls}` : ""}`} onClick={() => setPly(i + 1)} title={cls ? CLASS_LABEL[cls] : undefined}>
+                  {cls && cls !== "good" && cls !== "excellent" && cls !== "forced" && <Badge cls={cls} size={14} />}{s}
+                </button>
               </span>
             );
           })}
@@ -235,18 +279,52 @@ export default function Analysis() {
         <NavButtons ply={ply} max={positions.san.length} setPly={setPly} />
 
         <div className="stack">
-          {reviewProgress !== null ? <p className="small">Reviewing… {reviewProgress}%</p> : (
-            <button className="btn" onClick={runReview} disabled={!positions.san.length}>Review the game move by move</button>
+          {reviewProgress !== null ? (
+            <div className="review-progress"><span>Reviewing the game… {reviewProgress}%</span><i style={{ width: `${reviewProgress}%` }} /></div>
+          ) : !review && (
+            <button className="btn btn-primary" onClick={runReview} disabled={!positions.san.length}>Game review</button>
           )}
           {review && (
-            <div className="review small">
-              <p>Accuracy: White <strong>{accuracy(0) ?? "–"}</strong> · Black <strong>{accuracy(1) ?? "–"}</strong></p>
-              <p>
-                {(["inaccuracy", "mistake", "blunder"] as const).map((k) => (
-                  <span key={k} className={`cls-${k}`}> {review.filter((r) => r.cls === k).length} {CLASS_LABEL[k].toLowerCase()}{review.filter((r) => r.cls === k).length === 1 ? "" : "s"} </span>
-                ))}
-              </p>
-              {ply > 0 && review[ply - 1] && <p>Move {positions.san[ply - 1]}: <strong className={`cls-${review[ply - 1].cls}`}>{CLASS_LABEL[review[ply - 1].cls]}</strong></p>}
+            <div className="review">
+              <EvalGraph evals={evals} review={review} ply={ply} setPly={setPly} />
+              {cur ? (
+                <div className={`coach cls-bg-${cur.cls}`}>
+                  <Badge cls={cur.cls} size={22} />
+                  <div>
+                    <strong>{positions.san[ply - 1]} {CLASS_PHRASE[cur.cls]}</strong>
+                    <span className="small muted"> {formatEval({ cp: Math.abs(cur.evalAfter) >= 10000 ? null : cur.evalAfter, mate: Math.abs(cur.evalAfter) >= 10000 ? (cur.evalAfter > 0 ? 1 : -1) : null })}</span>
+                    {(cur.cls === "inaccuracy" || cur.cls === "mistake" || cur.cls === "blunder") && cur.bestSan && <p className="small">Best was <strong>{cur.bestSan}</strong> (green arrow).</p>}
+                  </div>
+                </div>
+              ) : <p className="small muted">Step through the moves to see each one explained.</p>}
+              <table className="review-table">
+                <thead><tr><th /><th>{line.headers.White || "White"}</th><th>{line.headers.Black || "Black"}</th></tr></thead>
+                <tbody>
+                  <tr className="acc"><td>Accuracy</td><td><strong>{accuracy(0) ?? "–"}</strong></td><td><strong>{accuracy(1) ?? "–"}</strong></td></tr>
+                  {CLASS_ORDER.map((k) => {
+                    const w = sideMoves(0).filter((r) => r.cls === k).length, b = sideMoves(1).filter((r) => r.cls === k).length;
+                    if (!w && !b && (k === "forced")) return null;
+                    return (
+                      <tr key={k}>
+                        <td><span className="row gap-sm"><Badge cls={k} /> {CLASS_LABEL[k]}</span></td>
+                        <td style={{ color: w ? CLASS_COLOR[k] : undefined }}>{w}</td>
+                        <td style={{ color: b ? CLASS_COLOR[k] : undefined }}>{b}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {/* Jump straight to the big moments */}
+              {review.some((r) => r.cls === "blunder" || r.cls === "mistake") && (
+                <div className="row gap wrap">
+                  {(["blunder", "mistake"] as const).map((k) => {
+                    const idx = review.map((r, i) => (r.cls === k ? i : -1)).filter((i) => i >= 0);
+                    if (!idx.length) return null;
+                    const nextIdx = idx.find((i) => i + 1 > ply) ?? idx[0];
+                    return <button key={k} className="btn btn-sm" onClick={() => setPly(nextIdx + 1)}><Badge cls={k} /> Next {CLASS_LABEL[k].toLowerCase()}</button>;
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -256,8 +334,8 @@ export default function Analysis() {
           <textarea rows={5} value={input} onChange={(e) => setInput(e.target.value)} placeholder={'[Event "..."]\n1. e4 e5 2. Nf3 ...'} />
           {error && <p className="error small">{error}</p>}
           <div className="row gap">
-            <button className="btn btn-sm" onClick={() => { const l = parseInput(input); if (typeof l === "string") setError(l); else { setError(""); setLine(l); setPly(l.uci.length); setReview(null); } }}>Load</button>
-            <button className="btn btn-sm" onClick={() => { setLine({ startFen: new Chess().fen(), uci: [], headers: {} }); setPly(0); setReview(null); }}>Reset board</button>
+            <button className="btn btn-sm" onClick={() => { const l = parseInput(input); if (typeof l === "string") setError(l); else { setError(""); setLine(l); setPly(l.uci.length); setReview(null); setEvals([]); } }}>Load</button>
+            <button className="btn btn-sm" onClick={() => { setLine({ startFen: new Chess().fen(), uci: [], headers: {} }); setPly(0); setReview(null); setEvals([]); }}>Reset board</button>
           </div>
         </details>
         <div className="row gap wrap">
