@@ -130,6 +130,7 @@ export function PuzzleBoard({ puzzle, state }: { puzzle: Puzzle; state: ReturnTy
   return (
     <Board
       fen={chess.fen()}
+      end={chess.isCheckmate() ? { winner: chess.turn() === "w" ? "b" : "w", termination: "checkmate" } : null}
       orientation={sideOf(solverColor)}
       turnColor={sideOf(chess.turn())}
       movableColor={myTurn ? sideOf(solverColor) : undefined}

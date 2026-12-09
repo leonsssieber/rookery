@@ -204,6 +204,12 @@ export default function Analysis() {
     e.destroy();
     reviewEngine.current = null;
   };
+  // Opened from a game-over card: start the review as soon as the game is loaded
+  const autoReview = useRef(params.get("review") === "1");
+  useEffect(() => {
+    if (autoReview.current && positions.san.length) { autoReview.current = false; void runReview(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [positions.san.length]);
 
   const startWhite = new Chess(line.startFen).turn() === "w";
   /** Moves of one side: 0 = White, 1 = Black. */
@@ -239,7 +245,7 @@ export default function Analysis() {
           )}
           <Board fen={fen} orientation={orientation} turnColor={sideOf(chess.turn())} movableColor="both" dests={legal}
             lastMove={ply > 0 ? [line.uci[ply - 1].slice(0, 2), line.uci[ply - 1].slice(2, 4)] : undefined}
-            check={chess.inCheck()} shapes={[...(engineOn && !cur ? shapes : []), ...reviewShapes]} onMove={onMove} isPromotion={(f, t) => isPromotion(chess, f, t)} />
+            check={chess.inCheck()} shapes={[...(engineOn && !cur ? shapes : []), ...reviewShapes]} end={chess.isCheckmate() ? { winner: chess.turn() === "w" ? "b" : "w", termination: "checkmate" } : null} onMove={onMove} isPromotion={(f, t) => isPromotion(chess, f, t)} />
         </div>
         {line.headers.White && <div className="player-bar"><div className="pname">{flip ? line.headers.Black : line.headers.White} <span className="muted">{flip ? line.headers.BlackElo : line.headers.WhiteElo}</span></div></div>}
       </div>

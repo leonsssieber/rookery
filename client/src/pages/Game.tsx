@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { Board } from "../components/Board";
+import { GameOverCard } from "../components/GameOverCard";
 import { MoveList, NavButtons } from "../components/MoveList";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -26,6 +27,7 @@ export default function Game() {
   const { user, ensureIdentity } = useAuth();
   const nav = useNavigate();
   const [st, setSt] = useState<GState | null>(null);
+  const [cardOpen, setCardOpen] = useState(false); // game-over card, only for games that end while watched
   const [you, setYou] = useState<"w" | "b" | null>(null);
   const [error, setError] = useState("");
   const [ply, setPly] = useState<number | null>(null); // null = follow live position
@@ -64,7 +66,7 @@ export default function Game() {
         recvAt.current = Date.now();
         setSt((prev) => {
           if (gs.moves.length > lastLen.current) playMoveSound(gs.moves[gs.moves.length - 1]);
-          if (gs.end && !prev?.end) sound.end();
+          if (gs.end && !prev?.end) { sound.end(); if (prev) setCardOpen(true); }
           lastLen.current = gs.moves.length;
           return gs;
         });
@@ -79,6 +81,7 @@ export default function Game() {
       sound.start();
       return () => { s.off("game:state", onState); s.off("game:chat", onChat); s.off("game:presence", onPresence); s.off("connect", join); };
     })().then((cleanup) => { if (cancelled) cleanup?.(); else cleanupRef.current = cleanup; });
+    setCardOpen(false);
     return () => { cancelled = true; cleanupRef.current?.(); getSocket().emit("game:leave", { id }); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -163,8 +166,25 @@ export default function Game() {
           onMove={onMove}
           isPromotion={(f, t) => isPromotion(chess, f, t)}
           apiRef={(a) => (cg.current = a)}
+          end={st.end && viewPly === st.moves.length ? st.end : null}
         />
         <PlayerBar c={bottom} />
+        {cardOpen && st.end && st.end.termination !== "aborted" && (
+          <GameOverCard
+            title={!st.end.winner ? "Draw" : you ? (st.end.winner === you ? "You won!" : "You lost") : `${(st.end.winner === "w" ? st.white : st.black).username} won`}
+            subtitle={endHow(st.end)}
+            tone={!st.end.winner ? "draw" : !you ? "neutral" : st.end.winner === you ? "win" : "loss"}
+            winner={st.end.winner}
+            players={(["w", "b"] as const).map((c) => { const pl = c === "w" ? st.white : st.black; return { name: pl.username, side: c, rating: pl.rating, diff: st.end?.ratingDiff?.[c] }; }) as any}
+            reviewTo={`/analysis?game=${st.id}&review=1`}
+            actions={you ? [
+              st.rematchGameId ? { label: "Go to rematch", onClick: () => nav(`/game/${st.rematchGameId}`) }
+                : { label: st.rematchOfferBy && st.rematchOfferBy !== you ? "Accept rematch" : st.rematchOfferBy === you ? "Rematch offered" : "Rematch", disabled: st.rematchOfferBy === you, onClick: () => getSocket().emit("game:rematch", { id: st.id }) },
+              { label: `New ${tcLabel(st.tc)}`, to: `/play?seek=${st.tc.initial}%2B${st.tc.increment}` },
+            ] : []}
+            onClose={() => setCardOpen(false)}
+          />
+        )}
       </div>
 
       <aside className="side-panel card">
@@ -247,6 +267,12 @@ function ReportLink({ username, guest }: { username: string; guest: boolean }) {
       </div>
     </div>
   );
+}
+
+/** "by checkmate", "on time", "by stalemate"… */
+export function endHow(end: NonNullable<GState["end"]>) {
+  const how: Record<string, string> = { checkmate: "by checkmate", resignation: "by resignation", timeout: "on time", abandonment: "opponent left", agreement: "by agreement", repetition: "by repetition", stalemate: "by stalemate" };
+  return how[end.termination] || `by ${end.termination}`;
 }
 
 export function endText(end: NonNullable<GState["end"]>, st: { white: any; black: any }) {

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import "chessground/assets/chessground.base.css";
 import "chessground/assets/chessground.cburnett.css";
 import type { Side } from "../lib/chess";
+import { endShapes, type EndInfo } from "../lib/endfx";
 
 export interface BoardProps {
   fen: string;
@@ -26,6 +27,8 @@ export interface BoardProps {
   apiRef?: (api: Api) => void;
   /** Change this number to force the board back to `fen` (e.g. after a rejected move). */
   version?: number;
+  /** When set, the kings get end-of-game badges (# / flag / clock on the loser, a crown on the winner). */
+  end?: EndInfo | null;
 }
 
 export function Board(p: BoardProps) {
@@ -126,8 +129,8 @@ export function Board(p: BoardProps) {
   }, [p.fen, p.orientation, p.turnColor, p.check, p.lastMove?.[0], p.lastMove?.[1], p.movableColor, p.dests, p.premove, p.version]);
 
   useEffect(() => {
-    api.current?.setAutoShapes(p.shapes || []);
-  }, [p.shapes]);
+    api.current?.setAutoShapes([...(p.shapes || []), ...endShapes(p.fen, p.end)]);
+  }, [p.shapes, p.end?.winner, p.end?.termination, p.end ? p.fen : ""]);
 
   const choose = (piece: string) => {
     if (!promo) return;

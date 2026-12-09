@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { Board } from "../components/Board";
+import { GameOverCard } from "../components/GameOverCard";
 import { MoveList } from "../components/MoveList";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -140,6 +141,11 @@ export default function Computer() {
   const boardResult = !chess.isGameOver() ? null : chess.isCheckmate() ? (chess.turn() === "w" ? "0-1" : "1-0") : "1/2-1/2";
   const flagResult = game?.flag ? (onlyKing(chess, game.flag === "w" ? "b" : "w") ? "1/2-1/2" : game.flag === "w" ? "0-1" : "1-0") : null;
   const finalResult = resigned && game ? (game.you === "w" ? "0-1" : "1-0") : boardResult || flagResult;
+  const termination = !finalResult ? "" : resigned ? "resignation" : game?.flag ? (flagResult === "1/2-1/2" ? "timeout vs insufficient material" : "timeout")
+    : chess.isCheckmate() ? "checkmate" : chess.isStalemate() ? "stalemate" : chess.isThreefoldRepetition() ? "repetition" : chess.isInsufficientMaterial() ? "insufficient material" : "50-move rule";
+  const winner: Side | null = finalResult === "1-0" ? "w" : finalResult === "0-1" ? "b" : null;
+  const [cardOpen, setCardOpen] = useState(false);
+  useEffect(() => { setCardOpen(!!finalResult); }, [finalResult]);
 
   // Clock ticking and flag fall
   useEffect(() => {
@@ -268,6 +274,7 @@ export default function Computer() {
           lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : undefined}
           check={chess.inCheck()}
           isPromotion={(f, t) => isPromotion(chess, f, t)}
+          end={finalResult ? { winner, termination } : null}
           onMove={(uci) => {
             try { new Chess(chess.fen()).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { return; }
             setGame((g) => (g ? withMove(g, uci) : g));
@@ -277,6 +284,20 @@ export default function Computer() {
           <div className="pname"><span className="avatar">{(user?.username || "Y")[0].toUpperCase()}</span><span>{user?.username || "You"}</span></div>
           {clockEl(game.you)}
         </div>
+        {cardOpen && finalResult && (
+          <GameOverCard
+            title={!winner ? "Draw" : winner === game.you ? "You won!" : "You lost"}
+            subtitle={({ checkmate: "by checkmate", resignation: "by resignation", timeout: "on time", "timeout vs insufficient material": "time out, but no mating material" } as Record<string, string>)[termination] || `by ${termination}`}
+            tone={!winner ? "draw" : winner === game.you ? "win" : "loss"}
+            winner={winner}
+            players={(["w", "b"] as const).map((c) => c === game.you
+              ? { name: user?.username || "You", side: c }
+              : { name: game.level.name, side: c, rating: game.level.elo, bot: true }) as any}
+            reviewTo={`/analysis?pgn=${encodeURIComponent(san.join(" "))}&review=1`}
+            actions={[{ label: "Rematch", onClick: again }, { label: "New game", onClick: () => setGame(null) }]}
+            onClose={() => setCardOpen(false)}
+          />
+        )}
       </div>
       <aside className="side-panel card">
         {game.fallback && !finalResult && (
