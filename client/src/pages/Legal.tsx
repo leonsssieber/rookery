@@ -3,13 +3,13 @@
 import { Link } from "react-router-dom";
 
 export const OPERATOR = {
-  name: "[YOUR FULL NAME]",
-  address: "[STREET, POSTCODE, CITY, COUNTRY]",
-  email: "[CONTACT EMAIL]",
+  name: "Leon Sieber",
+  address: "In Gärten 9, 9320 Frasnacht, Switzerland",
+  email: "leonsssieber@gmail.com",
   // Check the exact company names and their data-processing terms (DPA) on render.com and turso.tech:
-  host: "[HOSTING PROVIDER – e.g. Render, USA] for the server and [DATABASE PROVIDER – e.g. Turso] for the database",
-  transfers: "[HOW TRANSFERS OUTSIDE THE EU ARE COVERED – e.g. the providers' Standard Contractual Clauses; check their DPAs]",
-  sourceUrl: "[LINK TO THE PUBLIC SOURCE CODE, e.g. https://github.com/you/rookery]",
+  host: "Render (render.com, USA) for the server and Turso (turso.tech, USA) for the database",
+  transfers: "Both providers are in the USA. Transfers rely on their data processing agreements, which include the Standard Contractual Clauses recognised in Switzerland and the EU.",
+  sourceUrl: "https://github.com/leonsssieber/rookery",
   updated: "9 December 2026",
 };
 
@@ -66,7 +66,7 @@ export function Licenses() {
   return (
     <div className="page narrow prose">
       <h1>Licenses and credits</h1>
-      <p>Rookery is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">GNU General Public License v3</a>. You can get the complete source code at {OPERATOR.sourceUrl}.</p>
+      <p>Rookery is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">GNU General Public License v3</a>. You can get the complete source code at <a href={OPERATOR.sourceUrl}>{OPERATOR.sourceUrl}</a>.</p>
       <ul>
         <li><strong>Stockfish 19</strong> chess engine, by the Stockfish developers, GPL-3.0. WebAssembly build <em>stockfish.js</em> 19.0.1 ("lite single-threaded") by Nathan Rugg, GPL-3.0. <a href="/engine/COPYING.txt">License text</a>. Corresponding source: <a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noreferrer">Stockfish</a> and <a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.1" target="_blank" rel="noreferrer">stockfish.js v19.0.1</a>.</li>
         <li><strong>Puzzles</strong> from the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noreferrer">Lichess puzzle database</a>, released under CC0 (public domain). Thank you, Lichess.</li>
