@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 
 export const PIECE_SETS = [
-  { id: "rookery", name: "Rookery", note: "Soft shading, made for this site" },
+  { id: "rookery", name: "Rookery", note: "Rounded 3D look, made for this site" },
   { id: "merida", name: "Merida", note: "Classic tournament shapes" },
   { id: "cburnett", name: "Burnett", note: "Clean and flat" },
   { id: "chessnut", name: "Chessnut", note: "Rounded and modern" },

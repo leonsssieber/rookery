@@ -30,6 +30,7 @@ export interface BoardProps {
 
 export function Board(p: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
+  const hover = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const propsRef = useRef(p);
   propsRef.current = p;
@@ -38,10 +39,12 @@ export function Board(p: BoardProps) {
   useEffect(() => {
     if (!el.current) return;
     api.current = Chessground(el.current, {
-      animation: { enabled: true, duration: 180 },
+      animation: { enabled: true, duration: 200 },
+      disableContextMenu: true,
+      blockTouchScroll: true,
       highlight: { lastMove: true, check: true },
       coordinates: true,
-      draggable: { showGhost: true },
+      draggable: { showGhost: true, distance: 3 },
       drawable: { enabled: true, visible: true },
       movable: {
         free: false,
@@ -60,7 +63,33 @@ export function Board(p: BoardProps) {
     // Chessground measures the board once; re-measure whenever the layout changes size.
     const ro = new ResizeObserver(() => api.current?.redrawAll());
     ro.observe(el.current);
-    return () => { ro.disconnect(); api.current?.destroy(); };
+
+    // While a piece is dragged, frame the square under the pointer (Chessground has no such hint).
+    const board = el.current;
+    const onMoveDrag = (e: PointerEvent) => {
+      const frame = hover.current;
+      if (!frame) return;
+      const drag = api.current?.state.draggable.current;
+      if (!drag?.started) { frame.style.display = "none"; return; }
+      const r = board.getBoundingClientRect();
+      const size = r.width / 8;
+      const col = Math.floor((e.clientX - r.left) / size);
+      const row = Math.floor((e.clientY - r.top) / size);
+      if (col < 0 || col > 7 || row < 0 || row > 7) { frame.style.display = "none"; return; }
+      frame.style.display = "block";
+      frame.style.width = frame.style.height = `${size}px`;
+      frame.style.transform = `translate(${col * size}px, ${row * size}px)`;
+    };
+    const hide = () => { if (hover.current) hover.current.style.display = "none"; };
+    document.addEventListener("pointermove", onMoveDrag);
+    document.addEventListener("pointerup", hide);
+    document.addEventListener("pointercancel", hide);
+    return () => {
+      ro.disconnect(); api.current?.destroy();
+      document.removeEventListener("pointermove", onMoveDrag);
+      document.removeEventListener("pointerup", hide);
+      document.removeEventListener("pointercancel", hide);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -93,6 +122,7 @@ export function Board(p: BoardProps) {
   return (
     <div className="board-wrap">
       <div ref={el} className="board" />
+      <div ref={hover} className="drag-over" aria-hidden="true" />
       {promo && (
         <div className="promo cg-wrap" role="dialog" aria-label="Choose promotion piece">
           {(["q", "r", "b", "n"] as const).map((pc) => (
@@ -100,7 +130,7 @@ export function Board(p: BoardProps) {
               <piece className={`${p.turnColor} ${{ q: "queen", r: "rook", b: "bishop", n: "knight" }[pc]}`} />
             </button>
           ))}
-          <button className="promo-cancel" onClick={() => { setPromo(null); api.current?.set({ fen: p.fen }); }}>Cancel</button>
+          <button className="btn promo-cancel" onClick={() => { setPromo(null); api.current?.set({ fen: p.fen }); }}>Cancel</button>
         </div>
       )}
     </div>

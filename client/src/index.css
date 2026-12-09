@@ -279,8 +279,13 @@ label.check input { width: 18px; height: 18px; accent-color: var(--brass); box-s
   background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 0 0 / 25% 25%;
 }
 /* Pieces sit on the board with a soft contact shadow, and lift while dragged. */
-.board piece { filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.3)); }
-.board piece.dragging { filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.45)); transform-origin: center; }
+.board piece { filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.3)); will-change: transform; }
+.board piece.dragging { filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.45)); cursor: grabbing; }
+.board piece.ghost { opacity: 0.35; filter: none; }
+.board piece.anim { filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.38)); }
+.board.manipulable cg-board piece { cursor: grab; }
+/* The square under a dragged piece gets a soft white frame, so it's clear where it will land. */
+.board-wrap .drag-over { display: none; position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3; box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.7); }
 .board cg-board square.last-move { background-color: rgba(255, 236, 64, 0.48); mix-blend-mode: multiply; }
 .board cg-board square.selected { background-color: rgba(255, 236, 64, 0.6); mix-blend-mode: multiply; }
 .board cg-board square.move-dest { background: radial-gradient(rgba(0, 0, 0, 0.16) 19%, transparent 20%); }
@@ -300,15 +305,30 @@ label.check input { width: 18px; height: 18px; accent-color: var(--brass); box-s
 .board.orientation-black coords.ranks coord:nth-child(odd), .board.orientation-black coords.files coord:nth-child(odd) { color: var(--sq-dark); }
 .board.orientation-black coords.ranks coord:nth-child(even), .board.orientation-black coords.files coord:nth-child(even) { color: var(--sq-light); }
 .board coords.files { text-transform: none; }
-.board-wrap .promo { position: absolute; box-sizing: border-box; inset: 0; background: rgba(15, 14, 12, 0.75); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; z-index: 10; border-radius: 5px; backdrop-filter: none; }
+.board-wrap .promo { animation: fade-in 0.14s ease-out; position: absolute; box-sizing: border-box; inset: 0; background: rgba(15, 14, 12, 0.75); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; z-index: 10; border-radius: 5px; backdrop-filter: none; }
 .promo-piece { width: 22%; aspect-ratio: 1; background: radial-gradient(circle at 50% 35%, #ffffff, #cfcac1); border: none; border-radius: 50%; position: relative; box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45); transition: transform 0.08s; }
 .promo-piece:hover { transform: scale(1.06); }
+.promo-piece { animation: pop-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.promo-piece:nth-child(2) { animation-delay: 0.03s; }
+.promo-piece:nth-child(3) { animation-delay: 0.06s; }
+.promo-piece:nth-child(4) { animation-delay: 0.09s; }
 .promo-piece piece { position: absolute; inset: 8%; width: auto; height: auto; transform: none; background-size: cover; pointer-events: none; }
 .promo-cancel { position: absolute; bottom: 8%; }
 
 @media (min-width: 861px) and (max-width: 1180px) {
-  .game-layout { --board: min(calc(100vh - 140px), calc(100vw - 210px - 270px - 3.5rem)); grid-template-columns: var(--board) minmax(250px, 290px); gap: 1rem; padding: 1rem; }
+  .game-layout { --board: min(calc(100vh - 140px), calc(100vw - 210px - 300px - 3.5rem)); grid-template-columns: var(--board) minmax(280px, 310px); gap: 1rem; padding: 1rem; }
 }
+
+/* ---------- Motion ---------- */
+/* Short and only in answer to something the player did: a page opens, a game ends, a puzzle is solved. */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
+.main > .page, .main > .game-layout { animation: page-in 0.16s ease-out; }
+.result, .puzzle-status.solved, .puzzle-status.wrong { animation: pop-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.clock { transition: background 0.15s, color 0.15s; }
+.evalbar-white { transition: height 0.35s cubic-bezier(0.3, 0.7, 0.3, 1); }
+.mv, .nav a, .tc-tile, .level, .chip, .mode-tabs button, .swatch, .piece-pick { transition: background 0.12s, color 0.12s, box-shadow 0.08s, transform 0.08s, filter 0.12s; }
 
 /* ---------- Phone & iOS app ---------- */
 @media (max-width: 860px) {
