@@ -23,9 +23,10 @@ function validTc(tc: any): TimeControl | null {
 }
 
 async function toPlayer(id: Identity, tc: TimeControl): Promise<Player> {
-  if (id.guest) return { ...id, rating: 1500, provisional: true };
+  if (id.guest) return { ...id, rating: 1500, provisional: false };
   const r = await getRating(id.id, categoryFor(tc.initial, tc.increment));
-  return { ...id, rating: Math.round(r.rating), provisional: r.rd > 110 };
+  // "?" only once a player has rated games here; a brand-new 1500 is shown plainly (like the profile).
+  return { ...id, rating: Math.round(r.rating), provisional: r.rd > 110 && r.games > 0 };
 }
 
 // Who is connected, shared with the HTTP routes (friends' online status, notifications).
@@ -139,6 +140,7 @@ export function setupSockets(io: Server, siteName: string) {
       let target: { id: number } | undefined;
       if (c.to) {
         if (identity.guest) return ack?.({ error: "Log in to challenge a friend" });
+        if (manager.activeGameOf(identity.id)) return ack?.({ error: "Finish your current game first" });
         target = await get<any>("SELECT id FROM users WHERE username=?", [c.to]).then((u) => (u ? { id: Number(u.id) } : undefined));
         if (!target) return ack?.({ error: "User not found" });
         if (!(await areFriends(identity.id, target.id))) return ack?.({ error: "You can only challenge friends directly" });
@@ -171,6 +173,7 @@ export function setupSockets(io: Server, siteName: string) {
       const c = challenges.get(String(id));
       if (!c) return ack?.({ error: "This challenge has expired" });
       if (c.from.id === identity.id) return ack?.({ error: "You can't accept your own challenge" });
+      if (manager.activeGameOf(identity.id) || manager.activeGameOf(c.from.id)) return ack?.({ error: "One of you is still in a game" });
       if (c.to && c.to !== identity.username.toLowerCase()) return ack?.({ error: "This challenge is for someone else" });
       if (c.rated && identity.guest) return ack?.({ error: "Log in to play rated games" });
       if (await isBlocked(c.from.id, identity.id)) return ack?.({ error: "You can't play this user" });

@@ -264,7 +264,8 @@ export function apiRouter(manager: GameManager) {
   }));
   r.put("/friends/chesscom", requireUser, friendLimiter, wrap(async (req, res) => res.json(await setChesscomFriends(me(req).id, req.body?.names))));
   // Find players by name (registered users only; prefix match, at most 10).
-  r.get("/users-search", wrap(async (req, res) => {
+  const searchLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 300, message: { error: "Too many searches, try again later" } });
+  r.get("/users-search", requireUser, searchLimiter, wrap(async (req, res) => {
     const q = String(req.query.q || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20);
     if (q.length < 2) return res.json({ users: [] });
     const rows = await all<any>("SELECT username FROM users WHERE username LIKE ? ORDER BY LENGTH(username), username LIMIT 10", [q + "%"]);

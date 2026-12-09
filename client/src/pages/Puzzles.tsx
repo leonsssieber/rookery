@@ -36,6 +36,8 @@ export default function Puzzles() {
   const [rMax, setRMax] = useState(() => num("rookery.puzzleMax", 1400));
   const [theme, setTheme] = useState(() => localStorage.getItem("rookery.puzzleTheme") || "");
   const [path, setPath] = useState<PathState>(localPath);
+  // Accounts keep their path on the server: wait for it before picking a path puzzle.
+  const [pathReady, setPathReady] = useState(!registered);
   const [levelUp, setLevelUp] = useState(false);
   const [empty, setEmpty] = useState(false);
   const [themes, setThemes] = useState<[string, number][]>([]);
@@ -52,7 +54,7 @@ export default function Puzzles() {
     loadIndex().then((i) => { setThemes(Object.entries(i.themes).sort((a, b) => b[1] - a[1])); });
     if (registered) {
       api("/puzzles/stats").then((s) => setRating(s.rating)).catch(() => undefined);
-      api("/puzzles/path").then(setPath).catch(() => undefined);
+      api("/puzzles/path").then(setPath).catch(() => undefined).finally(() => setPathReady(true));
     }
   }, [registered]);
 
@@ -67,16 +69,16 @@ export default function Puzzles() {
     setLastDiff(null); setLevelUp(false); setEmpty(false);
     let p: Puzzle | null;
     if (m === "daily") p = await dailyPuzzle();
-    else if (m === "path") { const t = pathRating(path.level); p = await pickInRange({ min: t - 100, max: t + 100 }); }
+    else if (m === "path") { if (!pathReady) return; const t = pathRating(path.level); p = await pickInRange({ min: t - 100, max: t + 100 }); }
     else if (m === "custom") { const [min, max] = customRange(); p = await pickInRange({ min, max, theme: theme || undefined }); }
     else if (m === "timed" || m === "survival") p = await pickPuzzle({ rating: runLevel ?? 600, spread: 150 });
     else p = await pickPuzzle({ rating, spread: 150 });
     if (!p) setEmpty(true);
     setPuzzle(p);
-  }, [mode, rating, theme, range, rMin, rMax, path.level]);
+  }, [mode, rating, theme, range, rMin, rMax, path.level, pathReady]);
 
   const chooseMode = (m: Mode) => { setMode(m); localStorage.setItem("rookery.puzzleMode", m); };
-  useEffect(() => { if (mode !== "timed" && mode !== "survival") void next(mode); else { setPuzzle(null); setRun(null); } }, [mode, theme, range]);
+  useEffect(() => { if (mode !== "timed" && mode !== "survival") void next(mode); else { setPuzzle(null); setRun(null); } }, [mode, theme, range, pathReady]);
 
   useEffect(() => {
     if (!run?.endsAt || run.over) return;
@@ -113,8 +115,9 @@ export default function Puzzles() {
     }
     setStreak((s) => (solved ? s + 1 : 0));
     if (mode === "path") {
-      const r = registered ? await api("/puzzles/path", { body: { puzzleId: puzzle.id, solved } }).catch(() => null) : null;
-      const out = r && !r.error ? r : advancePath(path, solved);
+      // Accounts: the server decides; if it refuses, the step stays as it is.
+      const out = registered ? await api("/puzzles/path", { body: { puzzleId: puzzle.id, solved } }).catch(() => null) : advancePath(path, solved);
+      if (!out) return;
       const st = { level: out.level, step: out.step };
       setPath(st); if (!registered) saveLocalPath(st);
       setLevelUp(!!out.levelUp);
