@@ -81,7 +81,7 @@ export default function Profile() {
           <div><strong className="neg">{p.stats.losses}</strong><span>Lost</span></div>
         </div>
         <div className="profile-act">
-          {isMe ? <><Link className="btn btn-sm" to="/friends">Friends</Link><Link className="btn btn-sm" to="/settings">Edit profile</Link></> : user && !user.guest && <><FriendButton username={p.username} /><ReportUser username={p.username} /></>}
+          {isMe ? <><Link className="btn btn-sm" to="/insights">Insights</Link><Link className="btn btn-sm" to="/friends">Friends</Link><Link className="btn btn-sm" to="/settings">Edit profile</Link></> : user && !user.guest && <><FriendButton username={p.username} /><ReportUser username={p.username} /></>}
         </div>
       </section>
 

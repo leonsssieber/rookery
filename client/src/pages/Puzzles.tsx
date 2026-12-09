@@ -270,6 +270,7 @@ export default function Puzzles() {
             </div>
           )}
         </div>
+        <p className="small muted puzzle-extra">Learn the squares: <Link to="/coordinates">Coordinates trainer</Link></p>
       </aside>
     </div>
   );

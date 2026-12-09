@@ -692,7 +692,7 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 .insights-filters .seg { display: inline-flex; border-radius: 9px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.12); }
 .insights-filters .seg button { background: none; border: 0; color: inherit; font: inherit; padding: 6px 11px; cursor: pointer; }
 .insights-filters .seg button.on { background: rgba(255, 255, 255, 0.12); font-weight: 700; }
-.insights-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.insights-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .insights-tiles .tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.07); }
 .insights-tiles .tile small { color: #9aa0a8; }
 .insights-tiles .tile strong { font-size: 1.7rem; line-height: 1.15; }
@@ -725,3 +725,35 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 .retry-status { margin: 0; }
 .retry-status.right, .retry-status.good { color: #7fd36b; }
 .retry-status.wrong { color: #f08a7a; }
+
+/* Coordinates trainer */
+.coords-board { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: 100%; border-radius: 4px; overflow: hidden; user-select: none; }
+.coords-sq { position: relative; border: 0; padding: 0; cursor: pointer; transition: background-color 0.12s; }
+.coords-sq.light { background: var(--sq-light); }
+.coords-sq.dark { background: var(--sq-dark); }
+.coords-sq.ok { background: #8fd16a; }
+.coords-sq.bad { background: #e06a5a; }
+.coords-sq.target { box-shadow: inset 0 0 0 5px var(--brass); }
+.coords-sq:focus-visible { outline: 3px solid var(--brass); outline-offset: -3px; }
+.coords-sq .lbl { position: absolute; font-size: 0.72rem; font-weight: 700; pointer-events: none; }
+.coords-sq.light .lbl { color: var(--sq-dark); }
+.coords-sq.dark .lbl { color: var(--sq-light); }
+.coords-sq .rank { top: 3px; left: 4px; }
+.coords-sq .file { bottom: 2px; right: 4px; }
+.coords-target { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: clamp(4rem, 14vw, 9rem); font-weight: 800; color: #fff; text-shadow: 0 3px 18px rgba(0, 0, 0, 0.55); opacity: 0.92; }
+.coords-panel h1 { font-size: 1.3rem; margin: 0; }
+.coords-panel { display: flex; flex-direction: column; gap: 12px; }
+.seg-row { display: flex; flex-direction: column; gap: 4px; }
+.seg-row .seg { display: inline-flex; border-radius: 9px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.12); align-self: flex-start; }
+.seg-row .seg button { background: none; border: 0; color: inherit; font: inherit; padding: 6px 11px; cursor: pointer; }
+.seg-row .seg button.on { background: rgba(255, 255, 255, 0.12); font-weight: 700; }
+.coords-time { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.coords-time i { display: block; height: 100%; background: var(--brass); transition: width 0.1s linear; }
+.coords-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.coords-choices .btn { font-size: 1.3rem; font-weight: 700; padding: 12px; }
+.coords-score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.coords-score div { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.coords-score small { color: #9aa0a8; font-size: 0.72rem; }
+.coords-score strong { font-size: 1.4rem; }
+@media (prefers-reduced-motion: reduce) { .coords-sq, .coords-time i { transition: none; } }
+.puzzle-extra { margin: 10px 0 0; }
