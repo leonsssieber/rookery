@@ -757,3 +757,11 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 .coords-score strong { font-size: 1.4rem; }
 @media (prefers-reduced-motion: reduce) { .coords-sq, .coords-time i { transition: none; } }
 .puzzle-extra { margin: 10px 0 0; }
+
+/* Arrows and marked squares (drawn by lib/arrows.ts instead of Chessground's own arrows) */
+.board svg.cg-shapes { display: none; }
+.board-wrap svg.arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.board cg-board square.mark-red { background-color: rgba(235, 97, 80, 0.8); }
+.board cg-board square.mark-orange { background-color: rgba(255, 170, 0, 0.72); }
+.board cg-board square.mark-green { background-color: rgba(127, 195, 63, 0.75); }
+.board cg-board square.mark-blue { background-color: rgba(63, 155, 240, 0.72); }

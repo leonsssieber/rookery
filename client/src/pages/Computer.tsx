@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import type { Api } from "chessground/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
@@ -93,6 +94,17 @@ export default function Computer() {
   const [now, setNow] = useState(Date.now());
   const engine = useRef<Engine | null>(null);
   const lowWarned = useRef(false);
+  const cg = useRef<Api | null>(null);
+  // Play a queued premove as soon as the bot has moved; drop it when the game is replaced or taken back.
+  const plies = game?.uci.length ?? 0;
+  const prevPlies = useRef(plies);
+  useEffect(() => {
+    const back = plies < prevPlies.current;
+    prevPlies.current = plies;
+    if (!game || back || plies === 0) { cg.current?.cancelPremove(); return; }
+    if ((plies % 2 === 0 ? "w" : "b") === game.you) cg.current?.playPremove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plies]);
 
   useEffect(() => {
     engine.current = new Engine();
@@ -269,8 +281,10 @@ export default function Computer() {
           fen={chess.fen()}
           orientation={sideOf(game.you)}
           turnColor={sideOf(chess.turn())}
-          movableColor={myTurn ? sideOf(game.you) : undefined}
+          movableColor={!finalResult ? sideOf(game.you) : undefined}
           dests={myTurn ? dests(chess) : undefined}
+          premove={!finalResult}
+          apiRef={(a) => (cg.current = a)}
           lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : undefined}
           check={chess.inCheck()}
           isPromotion={(f, t) => isPromotion(chess, f, t)}

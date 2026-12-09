@@ -8,6 +8,7 @@ import "chessground/assets/chessground.base.css";
 import "chessground/assets/chessground.cburnett.css";
 import type { Side } from "../lib/chess";
 import { endShapes, type EndInfo } from "../lib/endfx";
+import { paintArrows } from "../lib/arrows";
 
 export interface BoardProps {
   fen: string;
@@ -38,6 +39,21 @@ export function Board(p: BoardProps) {
   const propsRef = useRef(p);
   propsRef.current = p;
   const [promo, setPromo] = useState<{ from: string; to: string } | null>(null);
+  const arrowsEl = useRef<SVGSVGElement>(null);
+  const marks = useRef("");
+  const frame = useRef(0);
+  // Repaint our arrow layer, and hand the marked squares to Chessground (it draws them under the pieces).
+  const paint = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const cg = api.current, svg = arrowsEl.current;
+      if (!cg || !svg) return;
+      const sq = paintArrows(svg, cg);
+      const sig = [...sq].map(([k, v]) => k + v).sort().join();
+      if (sig !== marks.current) { marks.current = sig; cg.set({ highlight: { custom: sq } }); }
+    });
+  };
+  const shiftOnly = useRef(false);
 
   useEffect(() => {
     if (!el.current) return;
@@ -51,12 +67,13 @@ export function Board(p: BoardProps) {
       drawable: {
         enabled: true,
         visible: true,
-        // Soft, see-through arrows: orange for a plain right-drag, then shift = red, alt = blue, shift+alt = green.
+        // Solid arrows at 80%: orange for a plain right-drag, Ctrl = red, Shift = green, Alt = blue.
+        // (Chessground names the four brushes green/red/blue/yellow; only the colours matter here.)
         brushes: {
-          green: { key: "g", color: "#f0a033", opacity: 0.82, lineWidth: 15 },
-          red: { key: "r", color: "#e2463b", opacity: 0.8, lineWidth: 11 },
-          blue: { key: "b", color: "#3f8fe0", opacity: 0.8, lineWidth: 11 },
-          yellow: { key: "y", color: "#68b34f", opacity: 0.8, lineWidth: 11 },
+          green: { key: "g", color: "#ffaa00", opacity: 0.8, lineWidth: 15 },
+          red: { key: "r", color: "#f0453a", opacity: 0.8, lineWidth: 15 },
+          blue: { key: "b", color: "#3f9bf0", opacity: 0.8, lineWidth: 15 },
+          yellow: { key: "y", color: "#7fc33f", opacity: 0.8, lineWidth: 15 },
           paleBlue: { key: "pb", color: "#3f8fe0", opacity: 0.45, lineWidth: 14 },
           paleGreen: { key: "pg", color: "#68b34f", opacity: 0.45, lineWidth: 14 },
           paleRed: { key: "pr", color: "#e2463b", opacity: 0.45, lineWidth: 14 },
@@ -64,6 +81,14 @@ export function Board(p: BoardProps) {
           purple: { key: "purple", color: "#8a4fbf", opacity: 0.65, lineWidth: 11 },
           pink: { key: "pink", color: "#ee2080", opacity: 0.5, lineWidth: 11 },
           white: { key: "white", color: "white", opacity: 0.9, lineWidth: 11 },
+        },
+        onChange: (shapes) => {
+          // Chessground treats Shift like Ctrl (red); make Shift green instead.
+          if (shiftOnly.current && shapes.some((x) => x.brush === "red")) {
+            const last = shapes[shapes.length - 1];
+            if (last?.brush === "red") api.current?.setShapes([...shapes.slice(0, -1), { ...last, brush: "yellow" }]);
+          }
+          paint();
         },
       },
       movable: {
@@ -81,7 +106,7 @@ export function Board(p: BoardProps) {
     });
     p.apiRef?.(api.current);
     // Chessground measures the board once; re-measure whenever the layout changes size.
-    const ro = new ResizeObserver(() => api.current?.redrawAll());
+    const ro = new ResizeObserver(() => { api.current?.redrawAll(); marks.current = ""; paint(); });
     ro.observe(el.current);
 
     // While a piece is dragged, frame the square under the pointer (Chessground has no such hint).
@@ -100,7 +125,11 @@ export function Board(p: BoardProps) {
       frame.style.width = frame.style.height = `${size}px`;
       frame.style.transform = `translate(${col * size}px, ${row * size}px)`;
     };
-    const hide = () => { if (hover.current) hover.current.style.display = "none"; };
+    const hide = () => { if (hover.current) hover.current.style.display = "none"; paint(); };
+    const onDown = (e: PointerEvent) => { shiftOnly.current = e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey; paint(); };
+    const onDrawMove = () => { if (api.current?.state.drawable.current) paint(); };
+    board.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("pointermove", onDrawMove);
     document.addEventListener("pointermove", onMoveDrag);
     document.addEventListener("pointerup", hide);
     document.addEventListener("pointercancel", hide);
@@ -109,6 +138,9 @@ export function Board(p: BoardProps) {
       document.removeEventListener("pointermove", onMoveDrag);
       document.removeEventListener("pointerup", hide);
       document.removeEventListener("pointercancel", hide);
+      board.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("pointermove", onDrawMove);
+      cancelAnimationFrame(frame.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -126,10 +158,12 @@ export function Board(p: BoardProps) {
     };
     api.current?.set(cfg);
     if (!p.lastMove) api.current?.set({ lastMove: undefined });
+    paint();
   }, [p.fen, p.orientation, p.turnColor, p.check, p.lastMove?.[0], p.lastMove?.[1], p.movableColor, p.dests, p.premove, p.version]);
 
   useEffect(() => {
     api.current?.setAutoShapes([...(p.shapes || []), ...endShapes(p.fen, p.end)]);
+    paint();
   }, [p.shapes, p.end?.winner, p.end?.termination, p.end ? p.fen : ""]);
 
   const choose = (piece: string) => {
@@ -142,6 +176,7 @@ export function Board(p: BoardProps) {
   return (
     <div className="board-wrap">
       <div ref={el} className="board" />
+      <svg ref={arrowsEl} className="arrows" viewBox="0 0 8 8" aria-hidden="true" />
       <div ref={hover} className="drag-over" aria-hidden="true" />
       {promo && (
         <div className="promo cg-wrap" role="dialog" aria-label="Choose promotion piece">
