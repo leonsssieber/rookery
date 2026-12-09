@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Board } from "../components/Board";
+import { Icon } from "../components/Icon";
 import { WEB_URL } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { categoryLabel, tcLabel } from "../lib/chess";
@@ -12,6 +14,16 @@ export const QUICK_TCS = [
   { initial: 1800, increment: 0 }, { initial: 1800, increment: 20 },
 ];
 
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const CATS = ["Bullet", "Blitz", "Rapid", "Classical"] as const;
+const CAT_ICON: Record<string, string> = { Bullet: "bullet", Blitz: "bolt", Rapid: "timer", Classical: "hourglass" };
+const TC_KEY = "rookery.tc";
+const tcKey = (tc: { initial: number; increment: number }) => `${tc.initial}+${tc.increment}`;
+function savedTc() {
+  const v = localStorage.getItem(TC_KEY);
+  return QUICK_TCS.find((tc) => tcKey(tc) === v) ?? QUICK_TCS[6];
+}
+
 export default function PlayOnline() {
   const { user, ensureIdentity } = useAuth();
   const nav = useNavigate();
@@ -23,8 +35,12 @@ export default function PlayOnline() {
   const [stats, setStats] = useState<{ online: number; playing: number; seeking: number } | null>(null);
   const [error, setError] = useState("");
 
+  const [tc, setTc] = useState(savedTc);
+  const [picking, setPicking] = useState(false);
+  const [friendOpen, setFriendOpen] = useState(false);
+  const pick = (t: { initial: number; increment: number }) => { setTc(t); localStorage.setItem(TC_KEY, tcKey(t)); setPicking(false); if (seeking) cancel(); };
+
   // friend challenge
-  const [cTc, setCTc] = useState("600+0");
   const [cColor, setCColor] = useState<"random" | "w" | "b">("random");
   const [cRated, setCRated] = useState(false);
   const [challengeId, setChallengeId] = useState<string | null>(null);
@@ -78,8 +94,7 @@ export default function PlayOnline() {
   const createChallenge = async () => {
     setError("");
     await ensureIdentity();
-    const [i, inc] = cTc.split("+").map(Number);
-    const r = await emitAck("challenge:create", { tc: { initial: i, increment: inc }, color: cColor, rated: cRated && registered }).catch((e) => ({ error: e.message }));
+    const r = await emitAck("challenge:create", { tc, color: cColor, rated: cRated && registered }).catch((e) => ({ error: e.message }));
     if (r.error) return setError(r.error);
     setChallengeId(r.id);
   };
@@ -88,65 +103,86 @@ export default function PlayOnline() {
   useEffect(() => () => { if (challengeId) getSocket().emit("challenge:cancel", { id: challengeId }); }, [challengeId]);
   void nav;
 
+  const cat = categoryLabel(tc.initial, tc.increment);
   return (
-    <div className="page">
-      <h1>Play online</h1>
-      <p className="muted">
-        {stats ? <><span className="dot" /> {stats.online} online · {stats.playing} playing</> : "Connecting…"}
-        {!registered && <> · Guest games are casual, <Link to="/register">sign up</Link> for a rating</>}
-      </p>
-
-      {registered && (
-        <div className="row gap">
-          <label className="check">
-            <input type="checkbox" checked={rated} onChange={(e) => setRated(e.target.checked)} /> Rated
-          </label>
-        </div>
-      )}
-
-      <div className="tc-grid">
-        {QUICK_TCS.map((tc) => {
-          const active = seeking?.initial === tc.initial && seeking?.increment === tc.increment;
-          return (
-            <button key={`${tc.initial}+${tc.increment}`} className={`tc-tile ${active ? "seeking" : ""}`} onClick={() => seek(tc)}>
-              <strong>{tcLabel(tc)}</strong>
-              <span>{active ? `Searching ${since}s · cancel` : categoryLabel(tc.initial, tc.increment)}</span>
-            </button>
-          );
-        })}
+    <div className="game-layout play-layout">
+      <div className="board-col">
+        <Board fen={START} orientation="white" turnColor="white" />
       </div>
-      {error && <p className="error">{error}</p>}
 
-      <section className="card">
-        <h2>Play a friend</h2>
-        <p className="muted small">Send a link; the game starts when they open it.</p>
-        {!challengeId ? (
-          <div className="form-inline">
-            <label>Time
-              <select value={cTc} onChange={(e) => setCTc(e.target.value)}>
-                {QUICK_TCS.map((tc) => <option key={`${tc.initial}+${tc.increment}`} value={`${tc.initial}+${tc.increment}`}>{tcLabel(tc)} ({categoryLabel(tc.initial, tc.increment)})</option>)}
-              </select>
-            </label>
-            <label>Your colour
-              <select value={cColor} onChange={(e) => setCColor(e.target.value as any)}>
-                <option value="random">Random</option><option value="w">White</option><option value="b">Black</option>
-              </select>
-            </label>
-            {registered && <label className="check"><input type="checkbox" checked={cRated} onChange={(e) => setCRated(e.target.checked)} /> Rated</label>}
-            <button className="btn btn-primary" onClick={createChallenge}>Create link</button>
-          </div>
-        ) : (
-          <div className="stack">
-            <input readOnly value={challengeUrl} onFocus={(e) => e.target.select()} aria-label="Challenge link" />
-            <div className="row gap">
-              <button className="btn" onClick={() => navigator.clipboard?.writeText(challengeUrl)}>Copy link</button>
-              {navigator.share && <button className="btn" onClick={() => navigator.share({ title: "Play chess with me on Rookery", url: challengeUrl })}>Share…</button>}
-              <button className="btn btn-ghost" onClick={() => { getSocket().emit("challenge:cancel", { id: challengeId }); setChallengeId(null); }}>Cancel</button>
-            </div>
-            <p className="muted small">Waiting for your friend… keep this page open.</p>
+      <aside className="side-panel card play-panel">
+        <h1 className="panel-head"><Icon name="play" size={26} /> Play</h1>
+
+        <button className="btn tc-select" aria-expanded={picking} onClick={() => setPicking((x) => !x)}>
+          <Icon name={CAT_ICON[cat]} size={22} />
+          <span>{tcLabel(tc)} <span className="muted">({cat})</span></span>
+          <Icon name="chevron" size={18} />
+        </button>
+
+        {picking && (
+          <div className="tc-picker">
+            {CATS.map((c) => {
+              const list = QUICK_TCS.filter((t) => categoryLabel(t.initial, t.increment) === c);
+              if (!list.length) return null;
+              return (
+                <div key={c} className="tc-group">
+                  <div className="tc-group-head"><Icon name={CAT_ICON[c]} size={18} /> {c}</div>
+                  <div className="tc-row">
+                    {list.map((t) => (
+                      <button key={tcKey(t)} className={`btn btn-sm tc-opt ${tcKey(t) === tcKey(tc) ? "on" : ""}`} onClick={() => pick(t)}>{tcLabel(t)}</button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
-      </section>
+
+        <button className={`btn btn-primary play-go ${seeking ? "seeking" : ""}`} onClick={() => (seeking ? cancel() : seek(tc))}>
+          {seeking ? <>Searching… {since}s<small>Click to cancel</small></> : "Play"}
+        </button>
+        {registered && (
+          <label className="check small play-rated"><input type="checkbox" checked={rated} onChange={(e) => setRated(e.target.checked)} disabled={!!seeking} /> Rated game</label>
+        )}
+        {error && <p className="error small">{error}</p>}
+
+        <div className="play-more">
+          <button className={`play-row ${friendOpen ? "open" : ""}`} aria-expanded={friendOpen} onClick={() => setFriendOpen((x) => !x)}>
+            <Icon name="handshake" size={22} /> <span>Play a friend</span> <Icon name="chevron" size={16} />
+          </button>
+          {friendOpen && (
+            <div className="friend-box">
+              {!challengeId ? (
+                <>
+                  <div className="row gap wrap">
+                    <select aria-label="Your colour" value={cColor} onChange={(e) => setCColor(e.target.value as any)}>
+                      <option value="random">Random colour</option><option value="w">White</option><option value="b">Black</option>
+                    </select>
+                    {registered && <label className="check small"><input type="checkbox" checked={cRated} onChange={(e) => setCRated(e.target.checked)} /> Rated</label>}
+                  </div>
+                  <button className="btn" onClick={createChallenge}><Icon name="link" size={18} /> Create {tcLabel(tc)} link</button>
+                </>
+              ) : (
+                <>
+                  <input readOnly value={challengeUrl} onFocus={(e) => e.target.select()} aria-label="Challenge link" />
+                  <div className="row gap wrap">
+                    <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(challengeUrl)}>Copy</button>
+                    {navigator.share && <button className="btn btn-sm" onClick={() => navigator.share({ title: "Play chess with me on Rookery", url: challengeUrl })}>Share…</button>}
+                    <button className="btn btn-sm btn-ghost" onClick={() => { getSocket().emit("challenge:cancel", { id: challengeId }); setChallengeId(null); }}>Cancel</button>
+                  </div>
+                  <p className="muted small">Waiting for your friend…</p>
+                </>
+              )}
+            </div>
+          )}
+          <Link className="play-row" to="/computer"><Icon name="bot" size={22} /> <span>Play the computer</span> <Icon name="chevron" size={16} /></Link>
+        </div>
+
+        <p className="small muted play-stats">
+          {stats ? <><span className="dot" /> {stats.online} online · {stats.playing} playing</> : "Connecting…"}
+          {!registered && <> · <Link to="/register">Sign up</Link> for rated games</>}
+        </p>
+      </aside>
     </div>
   );
 }
