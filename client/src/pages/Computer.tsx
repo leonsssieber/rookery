@@ -31,6 +31,7 @@ const randn = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * M
  * How long the bot "thinks", in ms. People play book moves and recaptures fast, think longer in
  * the middlegame, sometimes sink into a long think, and play faster when their clock is low.
  */
+/** inc is the increment in seconds. */
 function thinkTime(c: Chess, lvl: BotLevel, clockLeft: number | null, inc: number) {
   const legal = c.moves({ verbose: true });
   if (legal.length === 1) return 250 + Math.random() * 300;
@@ -45,7 +46,7 @@ function thinkTime(c: Chess, lvl: BotLevel, clockLeft: number | null, inc: numbe
   let t = base * Math.exp(randn() * 0.5);
   if (ply >= 10 && !recapture && Math.random() < 0.1) t *= 2.3; // a long think now and then
   t = Math.min(7000, Math.max(300, t));
-  if (clockLeft != null) t = Math.min(t, Math.max(120, clockLeft / 28 + inc * 0.8));
+  if (clockLeft != null) t = Math.min(t, Math.max(120, clockLeft / 28 + inc * 800));
   return t;
 }
 

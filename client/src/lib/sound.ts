@@ -37,11 +37,17 @@ function load() {
   return loading;
 }
 
-// Browsers only allow audio after a user gesture: unlock and preload on the first one.
+// Browsers only allow audio after a user gesture: unlock and preload on the first ones.
+// WebKit (iOS) counts touchend/click as activation, not always pointerdown, so listen to all
+// and only stop once the context is really running.
 if (typeof window !== "undefined") {
-  const unlock = () => { void load(); window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
-  window.addEventListener("pointerdown", unlock);
-  window.addEventListener("keydown", unlock);
+  const events = ["pointerdown", "touchend", "click", "keydown"];
+  const unlock = () => {
+    ac(); // resumes a suspended context
+    void load();
+    if (ctx?.state === "running") for (const e of events) window.removeEventListener(e, unlock, true);
+  };
+  for (const e of events) window.addEventListener(e, unlock, true);
 }
 
 const VOLUME: Record<Name, number> = { move: 0.85, capture: 0.9, castle: 0.85, check: 0.9, promote: 0.85, start: 0.7, end: 0.8, correct: 0.75, wrong: 0.75, lowtime: 0.6 };

@@ -1,8 +1,8 @@
 # Sound credits
 
 All recordings come from Freesound and are released under CC0 1.0 (public domain).
-Rookery trimmed, filtered, loudness-matched and layered them; the check, promotion
-and puzzle cues also contain a short synthesized wooden-bar (marimba-like) note.
+Rookery trimmed, filtered, loudness-matched and layered them; the check and promotion
+cues also contain a short synthesized wooden-bar (marimba-like) note.
 
 | Files | Freesound sound | Author | Licence |
 |---|---|---|---|
