@@ -5,6 +5,7 @@ services:
     name: rookery
     runtime: node
     plan: free
+    region: frankfurt   # same region as the Turso database (aws-eu-central-1)
     buildCommand: npm run build
     startCommand: npm start
     healthCheckPath: /api/health
