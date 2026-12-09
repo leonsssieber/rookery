@@ -4,7 +4,9 @@ import { Icon } from "../components/Icon";
 import { PuzzleBoard, usePuzzle } from "../components/PuzzleBoard";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { advancePath, dailyPuzzle, loadIndex, localPath, localPuzzleRating, markSeen, pathRating, pathTier, PATH_MAX, PATH_STEPS, pickInRange, pickPuzzle, saveLocalPath, themeName, updateLocalPuzzleRating, type PathState, type Puzzle } from "../lib/puzzles";
+import { dailyPuzzle, loadIndex, localPuzzleRating, markSeen, pickInRange, pickPuzzle, themeName, updateLocalPuzzleRating, type Puzzle } from "../lib/puzzles";
+import { localPathView, OFFSET, reportLocal, type Difficulty, type PathResult, type PathView } from "../lib/path";
+import { PathPanel } from "../components/PathPanel";
 
 type Mode = "rated" | "path" | "custom" | "daily" | "timed" | "survival";
 // Custom practice: a rating range relative to yours, any rating, or one you type in.
@@ -35,10 +37,12 @@ export default function Puzzles() {
   const [rMin, setRMin] = useState(() => num("rookery.puzzleMin", 1000));
   const [rMax, setRMax] = useState(() => num("rookery.puzzleMax", 1400));
   const [theme, setTheme] = useState(() => localStorage.getItem("rookery.puzzleTheme") || "");
-  const [path, setPath] = useState<PathState>(localPath);
+  const [path, setPath] = useState<PathView>(localPathView);
+  const [pathResult, setPathResult] = useState<PathResult | null>(null);
+  const [difficulty, setDifficultyState] = useState<Difficulty>(() => (localStorage.getItem("rookery.pathDifficulty") as Difficulty) || "medium");
+  const setDifficulty = (d: Difficulty) => { setDifficultyState(d); localStorage.setItem("rookery.pathDifficulty", d); };
   // Accounts keep their path on the server: wait for it before picking a path puzzle.
   const [pathReady, setPathReady] = useState(!registered);
-  const [levelUp, setLevelUp] = useState(false);
   const [empty, setEmpty] = useState(false);
   const [themes, setThemes] = useState<[string, number][]>([]);
   const [rating, setRating] = useState<number>(() => localPuzzleRating().rating);
@@ -66,19 +70,22 @@ export default function Puzzles() {
   };
 
   const next = useCallback(async (m: Mode = mode, runLevel?: number) => {
-    setLastDiff(null); setLevelUp(false); setEmpty(false);
+    setLastDiff(null); setEmpty(false);
     let p: Puzzle | null;
     if (m === "daily") p = await dailyPuzzle();
-    else if (m === "path") { if (!pathReady) return; const t = pathRating(path.level); p = await pickInRange({ min: t - 100, max: t + 100 }); }
+    else if (m === "path") { if (!pathReady) return; const t = path.target + OFFSET[difficulty]; p = await pickInRange({ min: Math.max(300, t - 100), max: t + 100 }); }
     else if (m === "custom") { const [min, max] = customRange(); p = await pickInRange({ min, max, theme: theme || undefined }); }
     else if (m === "timed" || m === "survival") p = await pickPuzzle({ rating: runLevel ?? 600, spread: 150 });
     else p = await pickPuzzle({ rating, spread: 150 });
     if (!p) setEmpty(true);
     setPuzzle(p);
-  }, [mode, rating, theme, range, rMin, rMax, path.level, pathReady]);
+  }, [mode, rating, theme, range, rMin, rMax, path.level, path.target, pathReady, difficulty]);
 
   const chooseMode = (m: Mode) => { setMode(m); localStorage.setItem("rookery.puzzleMode", m); };
   useEffect(() => { if (mode !== "timed" && mode !== "survival") void next(mode); else { setPuzzle(null); setRun(null); } }, [mode, theme, range, pathReady]);
+  // A new difficulty on the path takes effect with a fresh puzzle (unless one is half-solved).
+  const firstDiff = useRef(true);
+  useEffect(() => { if (firstDiff.current) { firstDiff.current = false; return; } if (mode === "path") { setPathResult(null); void next("path"); } }, [difficulty]);
 
   useEffect(() => {
     if (!run?.endsAt || run.over) return;
@@ -115,12 +122,10 @@ export default function Puzzles() {
     }
     setStreak((s) => (solved ? s + 1 : 0));
     if (mode === "path") {
-      // Accounts: the server decides; if it refuses, the step stays as it is.
-      const out = registered ? await api("/puzzles/path", { body: { puzzleId: puzzle.id, solved } }).catch(() => null) : advancePath(path, solved);
+      // Accounts: the server computes the points; if it refuses, nothing changes.
+      const out: PathResult | null = registered ? await api<PathResult>("/puzzles/path", { body: { puzzleId: puzzle.id, solved } }).catch(() => null) : reportLocal(puzzle.rating, solved);
       if (!out) return;
-      const st = { level: out.level, step: out.step };
-      setPath(st); if (!registered) saveLocalPath(st);
-      setLevelUp(!!out.levelUp);
+      setPath(out); setPathResult(out);
       return;
     }
     if (mode === "rated") {
@@ -132,7 +137,7 @@ export default function Puzzles() {
         setRating(r.rating); setLastDiff(r.diff);
       }
     }
-  }, [puzzle, mode, registered, next, path]);
+  }, [puzzle, mode, registered, next]);
 
   const state = usePuzzle(puzzle, onResult);
   const autoNext = useRef(localStorage.getItem("rookery.autoNext") === "on");
@@ -182,15 +187,7 @@ export default function Puzzles() {
           ))}
         </div>
 
-        {mode === "path" && (
-          <div className="path-box">
-            <div className="path-head"><strong>Level {path.level}</strong> <span className="muted">{pathTier(path.level)} · about {pathRating(path.level)}</span></div>
-            <div className="path-steps" aria-label={`${path.step} of ${PATH_STEPS} solved in this level`}>
-              {Array.from({ length: PATH_STEPS }, (_, i) => <i key={i} className={i < path.step ? "done" : ""} />)}
-            </div>
-            <p className="small muted">{levelUp ? <strong className="pos">Level up! Welcome to level {path.level}.</strong> : path.level >= PATH_MAX && path.step >= PATH_STEPS ? "You finished the path." : `Solve ${PATH_STEPS - path.step} more to reach level ${path.level + 1}. A miss costs one step.`}</p>
-          </div>
-        )}
+        {mode === "path" && <PathPanel view={path} result={pathResult} difficulty={difficulty} setDifficulty={setDifficulty} />}
         {mode === "rated" && (
           <div className="rating-big">
             <small>Rating</small>

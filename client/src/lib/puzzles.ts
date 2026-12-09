@@ -76,29 +76,6 @@ export async function pickInRange(opts: { min: number; max: number; theme?: stri
   return null;
 }
 
-// ---- Puzzle path: levels that start easy and climb slowly ----
-export const PATH_STEPS = 10; // puzzles to solve per level
-export const PATH_MAX = 30;
-/** Target rating of a level: level 1 is 400, each level about 85 points harder. */
-export const pathRating = (level: number) => Math.round(400 + (Math.min(level, PATH_MAX) - 1) * 85);
-const PATH_TIERS = ["Beginner", "Novice", "Club", "Strong club", "Expert", "Master"];
-export const pathTier = (level: number) => PATH_TIERS[Math.min(PATH_TIERS.length - 1, Math.floor((level - 1) / 5))];
-
-const PATH_KEY = "rookery.puzzlePath";
-export interface PathState { level: number; step: number }
-export function localPath(): PathState {
-  try { const v = JSON.parse(localStorage.getItem(PATH_KEY) || ""); if (v?.level) return v; } catch { /* */ }
-  return { level: 1, step: 0 };
-}
-export function saveLocalPath(p: PathState) { localStorage.setItem(PATH_KEY, JSON.stringify(p)); }
-/** Solved: one step forward, a full level moves you up. Wrong: one step back (never below the start of the level). */
-export function advancePath(p: PathState, solved: boolean): PathState & { levelUp: boolean } {
-  if (!solved) return { ...p, step: Math.max(0, p.step - 1), levelUp: false };
-  const step = p.step + 1;
-  if (step >= PATH_STEPS && p.level < PATH_MAX) return { level: p.level + 1, step: 0, levelUp: true };
-  return { level: p.level, step: Math.min(step, PATH_STEPS), levelUp: false };
-}
-
 export async function dailyPuzzle(): Promise<Puzzle> {
   const idx = await loadIndex();
   const d = new Date();

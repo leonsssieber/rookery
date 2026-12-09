@@ -7,6 +7,7 @@ import type { GameManager } from "./games.js";
 import { updateRating } from "./glicko.js";
 import { acceptRequest, chesscomSuggestions, dropOnBlock, getChesscomFriends, incomingCount, listFriends, relation, removeRelation, sendRequest, setChesscomFriends } from "./friends.js";
 import { puzzleRating } from "./puzzles.js";
+import { deletePath, exportPath, getPathState, reportPath } from "./path.js";
 import { CATEGORIES, getRating, isOffensive, publicProfile, saveRating } from "./users.js";
 
 const me = (req: Request) => (req as any).user as Identity;
@@ -65,7 +66,8 @@ export function apiRouter(manager: GameManager) {
     const friends = await listFriends(id);
     const chesscomFriends = await getChesscomFriends(id);
     const puzzlePath = await get("SELECT level, step, updated_at FROM puzzle_path WHERE user_id=?", [id]);
-    res.json({ exportedAt: new Date().toISOString(), user, ratings, games, puzzles, puzzlePath: puzzlePath || null,
+    const puzzlePoints = await exportPath(id);
+    res.json({ exportedAt: new Date().toISOString(), user, ratings, games, puzzles, puzzlePath: puzzlePath || null, puzzlePoints,
       friends: { friends: friends.friends.map((f) => ({ username: f.username, since: f.since })), incoming: friends.incoming, outgoing: friends.outgoing, chesscomFriends } });
   }));
   // Account deletion (required by the App Store and GDPR)
@@ -79,6 +81,7 @@ export function apiRouter(manager: GameManager) {
     await run("DELETE FROM friend_requests WHERE from_id=? OR to_id=?", [id, id]);
     await run("DELETE FROM chesscom_friends WHERE user_id=?", [id]);
     await run("DELETE FROM puzzle_path WHERE user_id=?", [id]);
+    await deletePath(id);
     await run("DELETE FROM reports WHERE reporter_id=?", [id]);
     await run("DELETE FROM games WHERE owner_id=?", [id]); // imported + computer games
     // Opponents keep their games, but our name is removed.
@@ -180,28 +183,12 @@ export function apiRouter(manager: GameManager) {
     res.json({ rating: Math.round(r2.rating), total: Number(s?.total || 0), solved: Number(s?.solved || 0) });
   }));
 
-  // Puzzle path: levels from easy to hard. Same rules as client/src/lib/puzzles.ts (advancePath).
-  const PATH_STEPS = 10, PATH_MAX = 30;
-  const pathRating = (level: number) => 400 + (Math.min(level, PATH_MAX) - 1) * 85;
-  const getPath = async (id: number) => {
-    const row = await get<any>("SELECT level, step FROM puzzle_path WHERE user_id=?", [id]);
-    return row ? { level: Number(row.level), step: Number(row.step) } : { level: 1, step: 0 };
-  };
-  r.get("/puzzles/path", requireUser, wrap(async (req, res) => res.json(await getPath(me(req).id))));
+  // Puzzle path: points, tiers and levels (rules in path.ts, guest copy in client/src/lib/path.ts).
+  r.get("/puzzles/path", requireUser, wrap(async (req, res) => res.json(await getPathState(me(req).id))));
   r.post("/puzzles/path", requireUser, wrap(async (req, res) => {
-    const id = me(req).id;
-    const cur = await getPath(id);
-    const pr = puzzleRating(String(req.body?.puzzleId || "").slice(0, 32));
-    // Only puzzles near the current level count, so the path can't be skipped with easy puzzles.
-    if (!pr || Math.abs(pr - pathRating(cur.level)) > 250) return res.status(400).json({ error: "That puzzle isn't part of your current level" });
-    const solved = !!req.body?.solved;
-    let next = { ...cur, levelUp: false };
-    if (!solved) next.step = Math.max(0, cur.step - 1);
-    else if (cur.step + 1 >= PATH_STEPS && cur.level < PATH_MAX) next = { level: cur.level + 1, step: 0, levelUp: true };
-    else next.step = Math.min(PATH_STEPS, cur.step + 1);
-    await run("INSERT INTO puzzle_path (user_id, level, step, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET level=excluded.level, step=excluded.step, updated_at=excluded.updated_at",
-      [id, next.level, next.step, Date.now()]);
-    res.json(next);
+    const out = await reportPath(me(req).id, String(req.body?.puzzleId || "").slice(0, 32), !!req.body?.solved);
+    if ("error" in out) return res.status(out.status ?? 400).json({ error: out.error });
+    res.json(out);
   }));
 
   // ---------- chess.com import ----------

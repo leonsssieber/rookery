@@ -117,6 +117,26 @@ const SCHEMA = [
     step INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL
   )`,
+  // Points path (replaces puzzle_path, which is read once to carry progress over).
+  `CREATE TABLE IF NOT EXISTS puzzle_points (
+    user_id INTEGER PRIMARY KEY,
+    points INTEGER NOT NULL DEFAULT 0,
+    streak INTEGER NOT NULL DEFAULT 0,
+    best_streak INTEGER NOT NULL DEFAULT 0,
+    day TEXT NOT NULL DEFAULT '',
+    day_count INTEGER NOT NULL DEFAULT 0,
+    hardest INTEGER NOT NULL DEFAULT 0,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`,
+  // Puzzles already counted on the path, so each one scores once.
+  `CREATE TABLE IF NOT EXISTS path_puzzles (
+    user_id INTEGER NOT NULL,
+    puzzle_id TEXT NOT NULL,
+    solved INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, puzzle_id)
+  )`,
 ];
 
 export async function migrate() {
