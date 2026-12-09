@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Board } from "../components/Board";
 import { Icon } from "../components/Icon";
-import { WEB_URL } from "../lib/api";
+import { WEB_URL, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { categoryLabel, tcLabel } from "../lib/chess";
 import { emitAck, getSocket } from "../lib/socket";
@@ -18,6 +18,8 @@ const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const CATS = ["Bullet", "Blitz", "Rapid", "Classical"] as const;
 const CAT_ICON: Record<string, string> = { Bullet: "bullet", Blitz: "bolt", Rapid: "timer", Classical: "hourglass" };
 const TC_KEY = "rookery.tc";
+const FALLBACK_AFTER = 12;   // seconds of searching alone before the computer is offered
+const FALLBACK_COUNTDOWN = 5;
 const tcKey = (tc: { initial: number; increment: number }) => `${tc.initial}+${tc.increment}`;
 export function savedTc() {
   const v = localStorage.getItem(TC_KEY);
@@ -79,6 +81,7 @@ export default function PlayOnline() {
     const r = await emitAck("seek:start", { tc, rated: rated && registered }).catch((e) => ({ error: e.message }));
     if (r.error) return setError(r.error);
     setSince(0);
+    setKeepWaiting(false);
     setSeeking(tc);
   };
   // Quick-game tiles on the home page link here with ?seek=initial+increment
@@ -90,6 +93,29 @@ export default function PlayOnline() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const cancel = () => { getSocket().emit("seek:cancel"); setSeeking(null); };
+
+  // Nobody else looking for a game? After a short wait, offer the computer instead, with a
+  // countdown the player can stop. The bot is always shown as the computer, never as a person.
+  const [keepWaiting, setKeepWaiting] = useState(false);
+  const [offerAt, setOfferAt] = useState<number | null>(null);
+  const alone = !!stats && stats.seeking <= 1;
+  useEffect(() => {
+    if (seeking && !keepWaiting && alone && since >= FALLBACK_AFTER) { if (offerAt === null) setOfferAt(since); }
+    else if (offerAt !== null) setOfferAt(null);
+  }, [since, alone, seeking, keepWaiting]);
+  const countdown = offerAt === null ? null : FALLBACK_COUNTDOWN - (since - offerAt);
+  const playBot = async () => {
+    if (!seeking) return;
+    const t = seeking;
+    cancel();
+    let rating: number | undefined;
+    if (registered) {
+      const me = await api<any>("/me").catch(() => null);
+      rating = me?.ratings?.[categoryLabel(t.initial, t.increment).toLowerCase()]?.rating;
+    }
+    nav(`/computer?tc=${t.initial}%2B${t.increment}${rating ? `&rating=${rating}` : ""}`);
+  };
+  useEffect(() => { if (countdown !== null && countdown <= 0) void playBot(); }, [countdown]);
 
   const createChallenge = async () => {
     setError("");
@@ -143,6 +169,15 @@ export default function PlayOnline() {
         </button>
         {registered && (
           <label className="check small play-rated"><input type="checkbox" checked={rated} onChange={(e) => setRated(e.target.checked)} disabled={!!seeking} /> Rated game</label>
+        )}
+        {countdown !== null && (
+          <div className="bot-offer small">
+            <span>Nobody else is looking for a game right now. Playing the computer in {Math.max(0, countdown)}…</span>
+            <div className="row gap">
+              <button className="btn btn-sm btn-primary" onClick={() => void playBot()}>Play now</button>
+              <button className="btn btn-sm btn-ghost" onClick={() => setKeepWaiting(true)}>Keep waiting</button>
+            </div>
+          </div>
         )}
         {error && <p className="error small">{error}</p>}
 

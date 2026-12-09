@@ -623,3 +623,7 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 .review-table tr.acc td:last-child strong { background: #2b2f36; color: #ecebe7; }
 .gap-sm { gap: 0.4rem; }
 [data-ui="glass"] .coach, [data-ui="glass"] .review-progress { background: rgba(255, 255, 255, 0.06); }
+
+/* Computer fallback when nobody is seeking */
+.bot-offer { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); }
+.bot-fallback { margin: 0 0 10px; }

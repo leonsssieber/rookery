@@ -1,5 +1,20 @@
-// Sounds are synthesized with the Web Audio API – no sample files, no licensing questions.
+// Real recordings of wooden pieces on a board (all CC0, see client/src/assets/sounds/CREDITS.md).
+// Files are decoded once into AudioBuffers and played through the Web Audio API, which keeps the
+// latency low. WAV is used on purpose: Safari/WebKit (and so the iOS app) can't reliably decode Ogg.
+const files = import.meta.glob("../assets/sounds/*.wav", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+
+type Name = "move" | "capture" | "castle" | "check" | "promote" | "start" | "end" | "correct" | "wrong" | "lowtime";
+
+const urls: Record<string, string[]> = {};
+for (const [path, url] of Object.entries(files)) {
+  const name = path.split("/").pop()!.replace(/_\d+\.wav$/, "");
+  (urls[name] ||= []).push(url);
+}
+
 let ctx: AudioContext | null = null;
+const buffers: Partial<Record<Name, AudioBuffer[]>> = {};
+const lastPick: Partial<Record<Name, number>> = {};
+let loading: Promise<void> | null = null;
 const enabled = () => localStorage.getItem("rookery.sound") !== "off";
 
 function ac() {
@@ -8,61 +23,66 @@ function ac() {
   return ctx;
 }
 
-/** A short wooden "tock": filtered noise burst plus a low body tone. */
-function knock(freq: number, gain: number, length = 0.07) {
+function load() {
+  if (loading) return loading;
   const c = ac();
-  const t = c.currentTime;
-  const noise = c.createBuffer(1, Math.floor(c.sampleRate * length), c.sampleRate);
-  const d = noise.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
-  const src = c.createBufferSource();
-  src.buffer = noise;
-  const bp = c.createBiquadFilter();
-  bp.type = "bandpass"; bp.frequency.value = freq * 4; bp.Q.value = 1.2;
-  const g = c.createGain();
-  g.gain.value = gain;
-  src.connect(bp).connect(g).connect(c.destination);
-  src.start(t);
-
-  const osc = c.createOscillator();
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(freq, t);
-  osc.frequency.exponentialRampToValueAtTime(freq * 0.6, t + length);
-  const og = c.createGain();
-  og.gain.setValueAtTime(gain * 0.6, t);
-  og.gain.exponentialRampToValueAtTime(0.001, t + length * 1.5);
-  osc.connect(og).connect(c.destination);
-  osc.start(t); osc.stop(t + length * 1.6);
+  loading = Promise.all(
+    Object.entries(urls).map(async ([name, list]) => {
+      const decoded = await Promise.all(list.sort().map(async (u) => {
+        try { return await c.decodeAudioData(await (await fetch(u)).arrayBuffer()); } catch { return null; }
+      }));
+      buffers[name as Name] = decoded.filter((b): b is AudioBuffer => !!b);
+    }),
+  ).then(() => undefined);
+  return loading;
 }
 
-function tone(freqs: number[], step = 0.09, gain = 0.12) {
+// Browsers only allow audio after a user gesture: unlock and preload on the first one.
+if (typeof window !== "undefined") {
+  const unlock = () => { void load(); window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
+  window.addEventListener("pointerdown", unlock);
+  window.addEventListener("keydown", unlock);
+}
+
+const VOLUME: Record<Name, number> = { move: 0.85, capture: 0.9, castle: 0.85, check: 0.9, promote: 0.85, start: 0.7, end: 0.8, correct: 0.75, wrong: 0.75, lowtime: 0.6 };
+
+function play(name: Name) {
+  if (!enabled()) return;
+  const list = buffers[name];
+  if (!list?.length) { void load(); return; } // not decoded yet: stay silent rather than late
   const c = ac();
-  freqs.forEach((f, i) => {
-    const t = c.currentTime + i * step;
-    const o = c.createOscillator();
-    o.type = "triangle"; o.frequency.value = f;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + step * 1.8);
-    o.connect(g).connect(c.destination);
-    o.start(t); o.stop(t + step * 2);
-  });
+  // Pick a variation, never the same one twice in a row.
+  let i = Math.floor(Math.random() * list.length);
+  if (list.length > 1 && i === lastPick[name]) i = (i + 1) % list.length;
+  lastPick[name] = i;
+  const src = c.createBufferSource();
+  src.buffer = list[i];
+  // Tiny pitch and level jitter so repeated moves don't sound machine-made.
+  src.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.03;
+  const g = c.createGain();
+  g.gain.value = VOLUME[name] * 10 ** (((Math.random() * 2 - 1) * 1.5) / 20);
+  src.connect(g).connect(c.destination);
+  src.start();
 }
 
 export const sound = {
-  move: () => enabled() && knock(180, 0.5),
-  capture: () => enabled() && (knock(140, 0.7, 0.09), setTimeout(() => knock(220, 0.35, 0.05), 45)),
-  check: () => enabled() && (knock(200, 0.5), tone([880], 0.06, 0.05)),
-  start: () => enabled() && tone([523, 659], 0.1),
-  end: () => enabled() && tone([659, 523, 392], 0.12),
-  correct: () => enabled() && tone([660, 990], 0.07, 0.08),
-  wrong: () => enabled() && tone([300, 220], 0.1, 0.1),
-  lowTime: () => enabled() && tone([1200], 0.05, 0.04),
+  move: () => play("move"),
+  capture: () => play("capture"),
+  castle: () => play("castle"),
+  check: () => play("check"),
+  promote: () => play("promote"),
+  start: () => play("start"),
+  end: () => play("end"),
+  correct: () => play("correct"),
+  wrong: () => play("wrong"),
+  lowTime: () => play("lowtime"),
 };
 
 export function playMoveSound(san: string) {
-  if (san.includes("+") || san.includes("#")) sound.check();
+  // Checkmate plays the plain move/capture sound: the game-end sound follows it.
+  if (san.includes("+")) sound.check();
+  else if (san.includes("=")) sound.promote();
+  else if (san.startsWith("O-O")) sound.castle();
   else if (san.includes("x")) sound.capture();
   else sound.move();
 }
