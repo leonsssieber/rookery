@@ -306,6 +306,10 @@ label.check input { width: 18px; height: 18px; accent-color: var(--brass); box-s
 .promo-piece piece { position: absolute; inset: 8%; width: auto; height: auto; transform: none; background-size: cover; pointer-events: none; }
 .promo-cancel { position: absolute; bottom: 8%; }
 
+@media (min-width: 861px) and (max-width: 1180px) {
+  .game-layout { --board: min(calc(100vh - 140px), calc(100vw - 210px - 270px - 3.5rem)); grid-template-columns: var(--board) minmax(250px, 290px); gap: 1rem; padding: 1rem; }
+}
+
 /* ---------- Phone & iOS app ---------- */
 @media (max-width: 860px) {
   .app { grid-template-columns: 1fr; padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
