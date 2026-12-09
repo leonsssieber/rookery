@@ -59,3 +59,16 @@
 [data-pieces="rookery3d"] .cg-wrap piece.rook.black { background-image: url("/pieces/rookery3d/bR.svg"); }
 [data-pieces="rookery3d"] .cg-wrap piece.queen.black { background-image: url("/pieces/rookery3d/bQ.svg"); }
 [data-pieces="rookery3d"] .cg-wrap piece.king.black { background-image: url("/pieces/rookery3d/bK.svg"); }
+/* Glass interface style: the default set turns into its see-through glass variant. */
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.pawn.white { background-image: url("/pieces/rookery-glass/wP.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.knight.white { background-image: url("/pieces/rookery-glass/wN.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.bishop.white { background-image: url("/pieces/rookery-glass/wB.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.rook.white { background-image: url("/pieces/rookery-glass/wR.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.queen.white { background-image: url("/pieces/rookery-glass/wQ.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.king.white { background-image: url("/pieces/rookery-glass/wK.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.pawn.black { background-image: url("/pieces/rookery-glass/bP.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.knight.black { background-image: url("/pieces/rookery-glass/bN.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.bishop.black { background-image: url("/pieces/rookery-glass/bB.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.rook.black { background-image: url("/pieces/rookery-glass/bR.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.queen.black { background-image: url("/pieces/rookery-glass/bQ.svg"); }
+[data-ui="glass"][data-pieces="rookery"] .cg-wrap piece.king.black { background-image: url("/pieces/rookery-glass/bK.svg"); }

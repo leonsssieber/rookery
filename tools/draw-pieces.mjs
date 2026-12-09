@@ -1,7 +1,8 @@
 // Draws the default "Rookery" piece set from scratch: simple geometric shapes, one heavy
 // outline, a flat fill and one shade band on the right. Original work for this site, no other
 // set was traced or used. Licence: GPL-3.0-or-later, like the rest of the project.
-// Usage: node tools/draw-pieces.mjs [outDir]   (default client/public/pieces/rookery)
+// Usage: node tools/draw-pieces.mjs [outDir] [glass]   (default client/public/pieces/rookery)
+// With "glass" it draws the see-through variant used by the glass interface style.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -9,7 +10,12 @@ const out = path.resolve(process.argv[2] || "client/public/pieces/rookery");
 fs.mkdirSync(out, { recursive: true });
 
 // Each colour: outline, flat body, shade (right side), light rim (upper left).
-const COL = {
+const GLASS = process.argv[3] === "glass";
+const COL = GLASS ? {
+  // Frosted glass: cool tints, drawn see-through with a gloss on top (see svg()).
+  w: { line: "#3b4856", body: "#eef4f9", shade: "#b3c2d1", rim: "#ffffff", alpha: 0.86 },
+  b: { line: "#0a0e13", body: "#2b3542", shade: "#18202a", rim: "#8494a6", alpha: 0.84 },
+} : {
   w: { line: "#2e2c2a", body: "#fbfaf7", shade: "#d4cfc6", rim: "#ffffff" },
   b: { line: "#252321", body: "#5b5856", shade: "#42403e", rim: "#77736f" },
 };
@@ -78,8 +84,9 @@ const PIECES = {
 
 function svg(color, key) {
   const c = COL[color];
-  let defs = "";
+  let defs = GLASS ? `<linearGradient id="gloss" x1="0" y1="0" x2="0.55" y2="0.9"><stop offset="0" stop-color="#fff" stop-opacity="0.75"/><stop offset="0.42" stop-color="#fff" stop-opacity="0.12"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/></linearGradient>` : "";
   let body = "";
+  let gloss = "";
   PIECES[key].forEach((part, i) => {
     const id = `${key}${i}`;
     const shapes = part.shapes.join("");
@@ -94,6 +101,8 @@ function svg(color, key) {
     body += `<g fill="${c.body}" transform="translate(${SHADE})">${shapes}</g>`;
     if (part.rim !== false) body += `<rect width="100" height="100" fill="${c.rim}" mask="url(#m${id})"/>`;
     body += `</g>`;
+    // glass: a gloss across the top of each part, drawn opaque over the see-through body
+    if (GLASS) gloss += `<rect x="0" y="0" width="100" height="100" fill="url(#gloss)" clip-path="url(#c${id})" opacity="${color === "w" ? 0.9 : 0.45}"/>`;
     if (part.details) {
       const d = part.details.map((s) =>
         s.replace('class="dot"', `fill="${c.line}" stroke="none"`).replace('class="soft"', `stroke="${c.shade}" stroke-width="2.6"`),
@@ -101,7 +110,7 @@ function svg(color, key) {
       body += `<g fill="none" stroke="${c.line}" stroke-width="${LINE}" stroke-linecap="round" stroke-linejoin="round">${d}</g>`;
     }
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${defs}</defs><g transform="translate(2.5 4.5) scale(0.95)">${body}</g></svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${defs}</defs><g transform="translate(2.5 4.5) scale(0.95)">${GLASS ? `<g opacity="${c.alpha}">${body}</g>${gloss}` : body}</g></svg>\n`;
 }
 
 for (const color of ["w", "b"]) for (const key of Object.keys(PIECES)) {
