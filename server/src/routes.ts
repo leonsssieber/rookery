@@ -122,6 +122,24 @@ export function apiRouter(manager: GameManager) {
     res.json({ points: [...rows, ...puzzles] });
   }));
 
+  // Your own games with moves, for the Insights page (live, vs computer and imported chess.com games).
+  r.get("/me/insights", requireUser, wrap(async (req, res) => {
+    const id = me(req).id;
+    const u = await get<any>("SELECT username, chesscom_username FROM users WHERE id=?", [id]);
+    const rows = await all<any>(
+      `SELECT id, source, white_id, white_name, black_name, white_rating, black_rating, white_diff, black_diff, category, rated, result, termination, pgn, ended_at
+       FROM games WHERE (source='live' AND (white_id=?1 OR black_id=?1)) OR (source<>'live' AND owner_id=?1) ORDER BY ended_at DESC LIMIT 1500`, [id]);
+    const cc = String(u?.chesscom_username || "").toLowerCase();
+    const games = rows.map((g) => {
+      const you = g.source === "live" ? (Number(g.white_id) === id ? "w" : "b")
+        : g.source === "chesscom" ? (String(g.white_name).toLowerCase() === cc ? "w" : "b")
+        : (g.white_name === u?.username ? "w" : "b");
+      const { white_id, ...rest } = g;
+      return { ...rest, you };
+    });
+    res.json({ games });
+  }));
+
   r.get("/leaderboard", wrap(async (req, res) => {
     const cat = CATEGORIES.includes(req.query.category as any) ? String(req.query.category) : "blitz";
     const rows = await all(

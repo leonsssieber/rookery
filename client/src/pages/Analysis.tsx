@@ -3,6 +3,7 @@ import type { DrawShape } from "chessground/draw";
 import type { Key } from "chessground/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { loadOpenings, openingOfFens } from "../lib/openings";
 import { Board } from "../components/Board";
 import { NavButtons } from "../components/MoveList";
 import { api } from "../lib/api";
@@ -116,6 +117,9 @@ export default function Analysis() {
   }, [line]);
 
   const fen = positions.fens[Math.min(ply, positions.fens.length - 1)];
+  const [openings, setOpenings] = useState<Record<string, [string, string]> | null>(null);
+  useEffect(() => { void loadOpenings().then(setOpenings); }, []);
+  const opening = openings ? openingOfFens(openings, positions.fens.slice(0, ply + 1)) : null;
   const chess = useMemo(() => new Chess(fen), [fen]);
   const legal = useMemo(() => dests(chess), [chess]);
 
@@ -266,6 +270,7 @@ export default function Analysis() {
 
         {line.headers.White && <p className="small"><strong>{line.headers.White}</strong> vs <strong>{line.headers.Black}</strong> {line.headers.Result} {line.headers.Date && <span className="muted">· {line.headers.Date}</span>}</p>}
 
+        {opening && <p className="small opening-name"><span className="muted">{opening.eco}</span> {opening.name}</p>}
         <div className="movelist">
           {positions.san.length === 0 && <p className="muted small">Make moves on the board, or paste a game below.</p>}
           {positions.san.map((s, i) => {

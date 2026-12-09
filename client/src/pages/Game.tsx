@@ -10,6 +10,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dests, formatClock, isPromotion, replay, sideOf, tcLabel } from "../lib/chess";
 import { playMoveSound, sound } from "../lib/sound";
+import { loadOpenings, openingOf } from "../lib/openings";
 import { emitAck, getSocket } from "../lib/socket";
 
 const PRESETS = ["Hi!", "Good luck!", "Have fun!", "Thanks!", "Good game!", "Well played!", "Nice move!", "Oops", "Sorry", "Rematch?"];
@@ -101,6 +102,9 @@ export default function Game() {
   const chess = useMemo(() => (st ? replay(st.uci).chess : new Chess()), [st?.uci.join(",")]);
   const legalDests = useMemo(() => dests(chess), [chess]);
   const viewPly = ply ?? (st?.moves.length || 0);
+  const [openings, setOpenings] = useState<Record<string, [string, string]> | null>(null);
+  useEffect(() => { void loadOpenings().then(setOpenings); }, []);
+  const opening = useMemo(() => (openings && st ? openingOf(openings, st.uci.slice(0, Math.min(viewPly, 40))) : null), [openings, st?.uci.length, viewPly]);
   const viewChess = useMemo(() => (st ? replay(st.uci.slice(0, viewPly)).chess : new Chess()), [st?.uci.join(","), viewPly]);
   const live = viewPly === (st?.moves.length || 0);
 
@@ -199,6 +203,7 @@ export default function Game() {
           </div>
         )}
         {error && <p className="error small">{error}</p>}
+        {opening && <p className="small opening-name"><span className="muted">{opening.eco}</span> {opening.name}</p>}
         <MoveList san={st.moves} current={viewPly} onSelect={(n) => setPly(n === st.moves.length ? null : n)} />
         <NavButtons ply={viewPly} max={st.moves.length} setPly={(n) => setPly(n === st.moves.length ? null : n)} />
 

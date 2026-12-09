@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { api, waitForServer } from "./lib/api";
 import { tcLabel } from "./lib/chess";
@@ -21,6 +21,8 @@ import Profile from "./pages/Profile";
 import Puzzles from "./pages/Puzzles";
 import Settings from "./pages/Settings";
 import Watch from "./pages/Watch";
+// Loaded on first visit, to keep the first download small
+const Insights = lazy(() => import("./pages/Insights"));
 
 const NAV = [
   { to: "/play", label: "Play", icon: "play" },
@@ -85,6 +87,7 @@ export default function App() {
         </Link>
         <nav className="nav">
           {NAV.map((n) => <NavLink key={n.to} to={n.to}><Icon name={n.icon} />{n.label}</NavLink>)}
+          {registered && <NavLink to="/insights"><Icon name="analysis" />Insights</NavLink>}
           {registered && <NavLink to="/friends"><Icon name="friends" />Friends{requests > 0 && <span className="count-badge" aria-label={`${requests} friend requests`}>{requests}</span>}</NavLink>}
         </nav>
         <div className="side-user">
@@ -132,6 +135,7 @@ export default function App() {
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/@/:name" element={<Profile />} />
           <Route path="/friends" element={<Friends />} />
+          <Route path="/insights" element={<Suspense fallback={<div className="page muted">Loading…</div>}><Insights /></Suspense>} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/login" element={<Login mode="login" />} />
           <Route path="/register" element={<Login mode="register" />} />
