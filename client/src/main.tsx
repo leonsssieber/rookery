@@ -5,9 +5,10 @@ import App from "./App";
 import { AuthProvider } from "./lib/auth";
 import "./index.css";
 import "./pieces.css";
-import { applyTheme } from "./lib/theme";
+import { applyTheme, loadPack } from "./lib/theme";
 
 applyTheme();
+void loadPack();
 
 // The iOS app serves files from capacitor://localhost, where hash URLs are more robust.
 const Router = location.protocol === "capacitor:" ? HashRouter : BrowserRouter;

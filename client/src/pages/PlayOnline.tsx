@@ -29,7 +29,14 @@ export default function PlayOnline() {
   const [cRated, setCRated] = useState(false);
   const [challengeId, setChallengeId] = useState<string | null>(null);
 
+  // The game server only accepts a session, so open a guest one right away: otherwise the lobby
+  // would say "Connecting…" until the first click.
   useEffect(() => {
+    if (!user) ensureIdentity().catch(() => setError("Couldn't reach the game server. Check your connection and reload."));
+  }, [user, ensureIdentity]);
+
+  useEffect(() => {
+    if (!user) return;
     const s = getSocket();
     const onStats = (st: any) => setStats(st);
     s.on("lobby:stats", onStats);
@@ -89,11 +96,13 @@ export default function PlayOnline() {
         {!registered && <> You're playing as a guest: games are casual. <Link to="/register">Sign up</Link> to get a rating.</>}
       </p>
 
-      <div className="row gap">
-        <label className="check">
-          <input type="checkbox" checked={rated && registered} disabled={!registered} onChange={(e) => setRated(e.target.checked)} /> Rated
-        </label>
-      </div>
+      {registered && (
+        <div className="row gap">
+          <label className="check">
+            <input type="checkbox" checked={rated} onChange={(e) => setRated(e.target.checked)} /> Rated
+          </label>
+        </div>
+      )}
 
       <div className="tc-grid">
         {QUICK_TCS.map((tc) => {
@@ -123,7 +132,7 @@ export default function PlayOnline() {
                 <option value="random">Random</option><option value="w">White</option><option value="b">Black</option>
               </select>
             </label>
-            <label className="check"><input type="checkbox" checked={cRated && registered} disabled={!registered} onChange={(e) => setCRated(e.target.checked)} /> Rated</label>
+            {registered && <label className="check"><input type="checkbox" checked={cRated} onChange={(e) => setCRated(e.target.checked)} /> Rated</label>}
             <button className="btn btn-primary" onClick={createChallenge}>Create link</button>
           </div>
         ) : (

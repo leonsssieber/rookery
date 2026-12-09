@@ -45,7 +45,24 @@ export function Board(p: BoardProps) {
       highlight: { lastMove: true, check: true },
       coordinates: true,
       draggable: { showGhost: true, distance: 3 },
-      drawable: { enabled: true, visible: true },
+      drawable: {
+        enabled: true,
+        visible: true,
+        // Soft, see-through arrows: orange for a plain right-drag, then shift = red, alt = blue, shift+alt = green.
+        brushes: {
+          green: { key: "g", color: "#f0a033", opacity: 0.82, lineWidth: 15 },
+          red: { key: "r", color: "#e2463b", opacity: 0.8, lineWidth: 11 },
+          blue: { key: "b", color: "#3f8fe0", opacity: 0.8, lineWidth: 11 },
+          yellow: { key: "y", color: "#68b34f", opacity: 0.8, lineWidth: 11 },
+          paleBlue: { key: "pb", color: "#3f8fe0", opacity: 0.45, lineWidth: 14 },
+          paleGreen: { key: "pg", color: "#68b34f", opacity: 0.45, lineWidth: 14 },
+          paleRed: { key: "pr", color: "#e2463b", opacity: 0.45, lineWidth: 14 },
+          paleGrey: { key: "pgr", color: "#4a4a4a", opacity: 0.35, lineWidth: 14 },
+          purple: { key: "purple", color: "#8a4fbf", opacity: 0.65, lineWidth: 11 },
+          pink: { key: "pink", color: "#ee2080", opacity: 0.5, lineWidth: 11 },
+          white: { key: "white", color: "white", opacity: 0.9, lineWidth: 11 },
+        },
+      },
       movable: {
         free: false,
         showDests: true,
