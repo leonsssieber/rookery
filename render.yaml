@@ -1,0 +1,23 @@
+# Render Blueprint: one free web service that serves both the website and the API.
+# Database: a free Turso (libSQL) database, connected through DATABASE_URL + DATABASE_AUTH_TOKEN.
+services:
+  - type: web
+    name: rookery
+    runtime: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22.15.0"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false   # e.g. libsql://rookery-yourname.turso.io
+      - key: DATABASE_AUTH_TOKEN
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false   # optional, e.g. https://your-domain.com

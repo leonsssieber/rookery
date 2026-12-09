@@ -1,0 +1,123 @@
+import { useEffect, useState } from "react";
+import { Link, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { waitForServer } from "./lib/api";
+import { useAuth } from "./lib/auth";
+import { getSocket } from "./lib/socket";
+import { Icon } from "./components/Icon";
+import Analysis from "./pages/Analysis";
+import Challenge from "./pages/Challenge";
+import Computer from "./pages/Computer";
+import Game from "./pages/Game";
+import Home from "./pages/Home";
+import Leaderboard from "./pages/Leaderboard";
+import { About, Licenses, Privacy, Terms } from "./pages/Legal";
+import Login from "./pages/Login";
+import NotFound from "./pages/NotFound";
+import PlayOnline from "./pages/PlayOnline";
+import Profile from "./pages/Profile";
+import Puzzles from "./pages/Puzzles";
+import Settings from "./pages/Settings";
+import Watch from "./pages/Watch";
+
+const NAV = [
+  { to: "/play", label: "Play", icon: "play" },
+  { to: "/puzzles", label: "Puzzles", icon: "puzzle" },
+  { to: "/computer", label: "Computer", icon: "bot" },
+  { to: "/analysis", label: "Analysis", icon: "analysis" },
+  { to: "/watch", label: "Watch", icon: "watch" },
+  { to: "/leaderboard", label: "Rankings", icon: "trophy" },
+];
+
+export default function App() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [waking, setWaking] = useState(false);
+
+  useEffect(() => {
+    waitForServer(() => setWaking(true)).then(() => setWaking(false));
+  }, []);
+
+  // If the server says we have a running game (e.g. after a reload), offer to go back.
+  const [activeGame, setActiveGame] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    const s = getSocket();
+    const onActive = ({ id }: { id: string }) => setActiveGame(id);
+    const onStart = ({ id }: { id: string }) => navigate(`/game/${id}`);
+    s.on("game:active", onActive);
+    s.on("game:start", onStart);
+    return () => { s.off("game:active", onActive); s.off("game:start", onStart); };
+  }, [user, navigate]);
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <Link to="/" className="brand" aria-label="Rookery home">
+          <img src="/icon.svg" alt="" width={30} height={30} />
+          <span>Rookery</span>
+        </Link>
+        <nav className="nav">
+          {NAV.map((n) => <NavLink key={n.to} to={n.to}><Icon name={n.icon} />{n.label}</NavLink>)}
+        </nav>
+        <div className="side-user">
+          {user && !user.guest ? (
+            <>
+              <NavLink to={`/@/${user.username}`} className="side-me"><span className="avatar sm">{user.username[0].toUpperCase()}</span>{user.username}</NavLink>
+              <NavLink to="/settings"><Icon name="settings" />Settings</NavLink>
+              <button className="side-logout" onClick={logout}><Icon name="logout" />Log out</button>
+            </>
+          ) : (
+            <>
+              <NavLink to="/settings"><Icon name="settings" />Board settings</NavLink>
+              <NavLink to="/register" className="btn btn-primary">Sign up – free</NavLink>
+              <NavLink to="/login" className="btn">Log in</NavLink>
+            </>
+          )}
+        </div>
+      </aside>
+
+      <main className="main">
+        {waking && <div className="banner">Waking up the game server – this takes up to a minute after a quiet period.</div>}
+        {activeGame && !location.pathname.includes(activeGame) && (
+          <div className="banner banner-action">
+            You have a game in progress. <Link to={`/game/${activeGame}`} onClick={() => setActiveGame(null)}>Return to the game</Link>
+          </div>
+        )}
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/play" element={<PlayOnline />} />
+          <Route path="/challenge/:id" element={<Challenge />} />
+          <Route path="/game/:id" element={<Game />} />
+          <Route path="/computer" element={<Computer />} />
+          <Route path="/puzzles" element={<Puzzles />} />
+          <Route path="/analysis" element={<Analysis />} />
+          <Route path="/watch" element={<Watch />} />
+          <Route path="/leaderboard" element={<Leaderboard />} />
+          <Route path="/@/:name" element={<Profile />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/login" element={<Login mode="login" />} />
+          <Route path="/register" element={<Login mode="register" />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/licenses" element={<Licenses />} />
+          <Route path="/about" element={<About />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+        <footer className="footer">
+          <span>Rookery is free and open source (GPL-3.0). Puzzles from the Lichess database (CC0). Engine: Stockfish 19.</span>
+          <span className="footer-links">
+            <Link to="/about">About</Link> <Link to="/privacy">Privacy</Link> <Link to="/terms">Terms</Link> <Link to="/licenses">Licenses</Link>
+          </span>
+        </footer>
+      </main>
+
+      <nav className="tabbar" aria-label="Main">
+        <NavLink to="/" end><Icon name="home" size={22} />Home</NavLink>
+        <NavLink to="/play"><Icon name="play" size={22} />Play</NavLink>
+        <NavLink to="/puzzles"><Icon name="puzzle" size={22} />Puzzles</NavLink>
+        <NavLink to="/computer"><Icon name="bot" size={22} />Bots</NavLink>
+        <NavLink to={user && !user.guest ? `/@/${user.username}` : "/login"}><Icon name={user && !user.guest ? "user" : "login"} size={22} />{user && !user.guest ? "Me" : "Log in"}</NavLink>
+      </nav>
+    </div>
+  );
+}

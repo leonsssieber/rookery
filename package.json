@@ -1,0 +1,17 @@
+{
+  "name": "rookery",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rookery – free, open-source online chess: rated multiplayer, puzzles, Stockfish.",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "install:all": "npm --prefix server install --include=dev && npm --prefix client install --include=dev",
+    "build": "npm run install:all && npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "puzzles:build": "node tools/build-puzzles.mjs",
+    "puzzles:generate": "node tools/generate-puzzles.mjs"
+  },
+  "engines": { "node": ">=22.15" }
+}

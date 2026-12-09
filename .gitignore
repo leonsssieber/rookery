@@ -1,0 +1,10 @@
+node_modules/
+client/dist/
+server/data/
+data/raw/
+data/*.log
+.env
+.env.local
+*.db
+.DS_Store
+.claude/settings.local.json
