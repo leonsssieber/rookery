@@ -104,7 +104,7 @@ export default function Computer() {
     return (
       <div className="page">
         <h1>Play the computer</h1>
-        <p className="muted">Stockfish 19 runs on your device, so this works offline too. Lower levels play deliberately weaker moves.</p>
+        <p className="muted">Stockfish runs on your device, so it works offline.</p>
         <div className="level-grid">
           {BOT_LEVELS.map((l) => (
             <button key={l.level} className={`level ${l.level === level.level ? "selected" : ""}`} onClick={() => setLevel(l)}>
@@ -122,7 +122,6 @@ export default function Computer() {
           <label className="check"><input type="checkbox" checked={takebacks} onChange={(e) => setTakebacks(e.target.checked)} /> Allow takebacks</label>
           <button className="btn btn-primary" onClick={start}>Play level {level.level}</button>
         </div>
-        <p className="small muted">Strength numbers are rough estimates, not ratings on this site.</p>
       </div>
     );
   }

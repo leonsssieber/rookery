@@ -34,18 +34,18 @@ export default function Home() {
         </div>
         <div className="home-play">
           <h1>{user && !user.guest ? `Welcome back, ${user.username}` : "Chess, with nothing locked behind a paywall"}</h1>
-          <p className="lead">Rated games, {count} puzzles, eleven computer levels and Stockfish analysis. All free, and the code is open source.</p>
+          <p className="lead">Free and open source, with no ads.</p>
           <Link className="btn-big btn-primary" to="/play">
             <Icon name="play" size={34} />
-            <span><strong>Play online</strong><small>Rated games against people near your rating</small></span>
+            <span><strong>Play online</strong><small>Rated games near your level</small></span>
           </Link>
           <Link className="btn-big" to="/computer">
             <Icon name="bot" size={34} />
-            <span><strong>Play the computer</strong><small>Stockfish at 11 levels, from about 400 to full strength</small></span>
+            <span><strong>Play the computer</strong><small>11 levels, about 400 to full strength</small></span>
           </Link>
           <Link className="btn-big" to="/puzzles">
             <Icon name="puzzle" size={34} />
-            <span><strong>Solve puzzles</strong><small>{count} puzzles rated 400 to 2900</small></span>
+            <span><strong>Solve puzzles</strong><small>{count} puzzles</small></span>
           </Link>
           {me && (
             <div className="rating-strip">
@@ -83,12 +83,12 @@ export default function Home() {
         </section>
         <section className="card feature">
           <h2><Icon name="import" /> Coming from chess.com?</h2>
-          <p>Link your chess.com username to bring over your ratings and recent games. Once you verify the account, your rating here starts from your chess.com rating.</p>
+          <p className="muted">Bring your ratings and recent games over.</p>
           <Link className="btn" to={user && !user.guest ? "/settings#chesscom" : "/register"}>{user && !user.guest ? "Import my profile" : "Create an account first"}</Link>
         </section>
         <section className="card feature">
           <h2><Icon name="analysis" /> Review a game</h2>
-          <p>Paste a PGN and Stockfish marks every inaccuracy, mistake and blunder, with an accuracy score for both sides.</p>
+          <p className="muted">Paste a PGN; Stockfish marks every mistake.</p>
           <Link className="btn" to="/analysis">Open the analysis board</Link>
         </section>
       </div>

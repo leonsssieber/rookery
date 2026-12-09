@@ -47,3 +47,15 @@
 [data-pieces="mpchess"] .cg-wrap piece.rook.black { background-image: url("/pieces/mpchess/bR.svg"); }
 [data-pieces="mpchess"] .cg-wrap piece.queen.black { background-image: url("/pieces/mpchess/bQ.svg"); }
 [data-pieces="mpchess"] .cg-wrap piece.king.black { background-image: url("/pieces/mpchess/bK.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.pawn.white { background-image: url("/pieces/rookery3d/wP.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.knight.white { background-image: url("/pieces/rookery3d/wN.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.bishop.white { background-image: url("/pieces/rookery3d/wB.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.rook.white { background-image: url("/pieces/rookery3d/wR.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.queen.white { background-image: url("/pieces/rookery3d/wQ.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.king.white { background-image: url("/pieces/rookery3d/wK.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.pawn.black { background-image: url("/pieces/rookery3d/bP.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.knight.black { background-image: url("/pieces/rookery3d/bN.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.bishop.black { background-image: url("/pieces/rookery3d/bB.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.rook.black { background-image: url("/pieces/rookery3d/bR.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.queen.black { background-image: url("/pieces/rookery3d/bQ.svg"); }
+[data-pieces="rookery3d"] .cg-wrap piece.king.black { background-image: url("/pieces/rookery3d/bK.svg"); }

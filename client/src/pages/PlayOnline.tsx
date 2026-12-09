@@ -92,8 +92,8 @@ export default function PlayOnline() {
     <div className="page">
       <h1>Play online</h1>
       <p className="muted">
-        {stats ? `${stats.online} connected now, ${stats.playing} playing, ${stats.seeking} looking for a game.` : "Connecting…"}
-        {!registered && <> You're playing as a guest: games are casual. <Link to="/register">Sign up</Link> to get a rating.</>}
+        {stats ? <><span className="dot" /> {stats.online} online · {stats.playing} playing</> : "Connecting…"}
+        {!registered && <> · Guest games are casual, <Link to="/register">sign up</Link> for a rating</>}
       </p>
 
       {registered && (
@@ -110,7 +110,7 @@ export default function PlayOnline() {
           return (
             <button key={`${tc.initial}+${tc.increment}`} className={`tc-tile ${active ? "seeking" : ""}`} onClick={() => seek(tc)}>
               <strong>{tcLabel(tc)}</strong>
-              <span>{active ? `Searching… ${since}s · tap to cancel` : categoryLabel(tc.initial, tc.increment)}</span>
+              <span>{active ? `Searching ${since}s · cancel` : categoryLabel(tc.initial, tc.increment)}</span>
             </button>
           );
         })}
@@ -119,7 +119,7 @@ export default function PlayOnline() {
 
       <section className="card">
         <h2>Play a friend</h2>
-        <p className="muted small">Create a link and send it to anyone. The game starts as soon as they open it.</p>
+        <p className="muted small">Send a link; the game starts when they open it.</p>
         {!challengeId ? (
           <div className="form-inline">
             <label>Time
@@ -143,7 +143,7 @@ export default function PlayOnline() {
               {navigator.share && <button className="btn" onClick={() => navigator.share({ title: "Play chess with me on Rookery", url: challengeUrl })}>Share…</button>}
               <button className="btn btn-ghost" onClick={() => { getSocket().emit("challenge:cancel", { id: challengeId }); setChallengeId(null); }}>Cancel</button>
             </div>
-            <p className="muted small">Waiting for your friend to open the link. Keep this page open.</p>
+            <p className="muted small">Waiting for your friend… keep this page open.</p>
           </div>
         )}
       </section>

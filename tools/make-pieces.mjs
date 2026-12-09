@@ -8,7 +8,7 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..", "client", "public", "pieces");
 const src = path.join(root, "merida");
-const out = path.join(root, process.argv[2] || "rookery");
+const out = path.join(root, process.argv[2] || "rookery3d");
 fs.mkdirSync(out, { recursive: true });
 
 // Style knobs. Defaults are the shipped look; pass a JSON object as the 2nd argument to try variants.
