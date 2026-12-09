@@ -279,6 +279,10 @@ button.rating-chip:active { transform: translateY(3px); box-shadow: var(--btn-sh
 .player-bar.running .clock.low, .clock.low { color: #fff; background: linear-gradient(180deg, #c8463a, #a2342a); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
 .result { background: #282c34; padding: 0.9rem; border-radius: var(--radius-control); text-align: center; font-weight: 700; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
+/* In the game side panel, actions are an even grid of same-size buttons */
+.side-panel .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.side-panel .actions .btn { width: 100%; }
+.side-panel .actions .btn-ghost { background: var(--btn); box-shadow: var(--btn-shadow); background-image: linear-gradient(180deg, var(--btn-top), transparent 75%); }
 .movelist { background: #15181c; border-radius: var(--radius-control); padding: 0.3rem 0; max-height: 300px; overflow: auto; font-variant-numeric: tabular-nums; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) inset; }
 .mv-row { display: grid; grid-template-columns: 3em 1fr 1fr; padding: 0 0.4rem; }
 .mv-row:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
@@ -305,7 +309,8 @@ button.rating-chip:active { transform: translateY(3px); box-shadow: var(--btn-sh
 .puzzle-panel { gap: 0.9rem; }
 .panel-head { display: flex; align-items: center; gap: 0.5rem; justify-content: center; font-size: 1.45rem; margin: 0.1rem 0 0.1rem; }
 .panel-head .icon { color: var(--brass); }
-.puzzle-panel .mode-tabs { justify-content: center; margin: 0; }
+.puzzle-panel .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
+.puzzle-panel .mode-tabs button { padding: 0.45rem 0.3rem; text-align: center; }
 .rating-big { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.4rem 0; }
 .rating-big small { color: var(--pencil); font-weight: 700; font-size: 0.82rem; }
 .rating-big strong { font-size: 2.6rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -418,7 +423,7 @@ button.rating-chip:active { transform: translateY(3px); box-shadow: var(--btn-sh
 }
 
 /* ---------- Glass style (Settings → Look → Glass) ----------
-   Frosted, see-through panels and controls over a soft colour field, with a bright
+   Frosted, see-through panels and controls in the same slate as the solid style, with a bright
    edge on top like light catching the rim of a pane. Text stays on dark glass, so
    the contrast is the same as in the solid style. */
 [data-ui="glass"] {
@@ -426,22 +431,22 @@ button.rating-chip:active { transform: translateY(3px); box-shadow: var(--btn-sh
   --btn-hover: rgba(255, 255, 255, 0.14);
   --btn-top: rgba(255, 255, 255, 0.1);
   --table: rgba(22, 26, 33, 0.48);
-  --go: rgba(29, 140, 117, 0.78);
-  --go-hover: rgba(42, 170, 142, 0.82);
+  --go: rgba(29, 127, 108, 0.9);
+  --go-hover: rgba(32, 138, 117, 0.95);
   --glass-line: rgba(255, 255, 255, 0.16);
   --glass-blur: blur(22px) saturate(170%);
   --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.22);
   --btn-shadow-down: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 2px 8px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.2);
-  --go-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(255, 255, 255, 0.08), 0 6px 18px rgba(16, 90, 75, 0.35);
+  --go-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.25);
   --go-shadow-down: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 2px 8px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.2);
   --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 40px rgba(0, 0, 0, 0.28);
 }
 [data-ui="glass"] body {
+  /* Same slate as the solid style, with faint pools of light for the glass to catch */
   background:
-    radial-gradient(60vw 50vh at 12% 8%, rgba(38, 150, 128, 0.55), transparent 70%),
-    radial-gradient(55vw 55vh at 92% 18%, rgba(56, 96, 190, 0.5), transparent 70%),
-    radial-gradient(60vw 50vh at 70% 100%, rgba(214, 150, 60, 0.32), transparent 70%),
-    #141820;
+    radial-gradient(70vw 60vh at 15% 0%, rgba(255, 255, 255, 0.06), transparent 70%),
+    radial-gradient(60vw 60vh at 100% 100%, rgba(255, 255, 255, 0.04), transparent 70%),
+    var(--hall);
   background-attachment: fixed;
 }
 [data-ui="glass"] .sidebar, [data-ui="glass"] .tabbar {
@@ -459,7 +464,9 @@ button.rating-chip:active { transform: translateY(3px); box-shadow: var(--btn-sh
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 60%);
   transition: transform 0.12s cubic-bezier(0.3, 1.4, 0.5, 1), box-shadow 0.12s, background-color 0.15s;
 }
-[data-ui="glass"] .btn { border-radius: 999px; }
+[data-ui="glass"] .btn { border-radius: 12px; }
+[data-ui="glass"] .btn-sm { border-radius: 10px; }
+[data-ui="glass"] .chip { border-radius: 999px; }
 [data-ui="glass"] :is(.btn-big, .tc-tile, .level) { border-radius: 20px; }
 [data-ui="glass"] :is(.nav-btns button, .piece-pick) { border-radius: 16px; }
 [data-ui="glass"] :is(.btn, .btn-big, .tc-tile, .level, .nav-btns button, .piece-pick, .chip):active:not(:disabled) { transform: scale(0.96); }
@@ -474,10 +481,10 @@ button.rating-chip:active { transform: translateY(3px); box-shadow: var(--btn-sh
   background-color: rgba(8, 10, 14, 0.38); border-color: var(--glass-line);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
 }
-[data-ui="glass"] .mode-tabs { border: 1px solid var(--glass-line); border-radius: 999px; }
-[data-ui="glass"] .mode-tabs button { border-radius: 999px; }
+[data-ui="glass"] .mode-tabs { border: 1px solid var(--glass-line); border-radius: 14px; }
+[data-ui="glass"] .mode-tabs button { border-radius: 10px; }
 [data-ui="glass"] .mode-tabs button.active { background-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 8px rgba(0, 0, 0, 0.2); }
-[data-ui="glass"] .puzzle-status { background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.6); }
+[data-ui="glass"] .puzzle-status { background: rgba(242, 243, 245, 0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.6); }
 [data-ui="glass"] .board-wrap { border-radius: 10px; box-shadow: 0 0 0 1px var(--glass-line), 0 18px 50px rgba(0, 0, 0, 0.4); }
 [data-ui="glass"] .board, [data-ui="glass"] .board-wrap .promo { border-radius: 10px; }
 [data-ui="glass"] .board-wrap .promo { background: rgba(12, 14, 18, 0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
