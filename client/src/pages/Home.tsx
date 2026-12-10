@@ -47,6 +47,10 @@ export default function Home() {
             <Icon name="puzzle" size={34} />
             <span><strong>Solve puzzles</strong><small>{count} puzzles</small></span>
           </Link>
+          <div className="home-more">
+            <Link className="btn" to="/duel"><Icon name="bolt" />Puzzle Duel</Link>
+            <Link className="btn" to="/lessons"><Icon name="bulb" />Lessons</Link>
+          </div>
           {me && (
             <div className="rating-strip">
               {(["bullet", "blitz", "rapid", "classical", "puzzle"] as const).map((c) => (

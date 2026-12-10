@@ -401,7 +401,18 @@ button.rating-chip:active { transform: translateY(3px); box-shadow: var(--btn-sh
   .sidebar { display: none; }
   .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; bottom: 0; left: 0; right: 0; background: #181b20; border-top: 1px solid #121418; padding-bottom: env(safe-area-inset-bottom); z-index: 50; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.3); }
   .tabbar a { color: var(--pencil); text-decoration: none; text-align: center; padding: 0.55rem 0.2rem 0.5rem; font-size: 0.74rem; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  .tabbar a.active { color: var(--brass); }
+  .tabbar a.active, .tabbar button.active { color: var(--brass); }
+  .tabbar button { background: none; border: 0; color: var(--pencil); font: inherit; font-size: 0.74rem; font-weight: 700; padding: 0.55rem 0.2rem 0.5rem; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; position: relative; }
+  .tabbar .tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); }
+  .tabbar a, .tabbar button { min-height: 52px; }
+  .more-backdrop { position: fixed; inset: 0; bottom: calc(58px + env(safe-area-inset-bottom)); background: rgba(0, 0, 0, 0.45); z-index: 49; display: flex; align-items: flex-end; }
+  .more-sheet { width: 100%; background: #1d2026; border-radius: 16px 16px 0 0; padding: 14px 12px 10px; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.4); }
+  .more-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .more-grid a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 4px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); color: var(--ink, #e8e6e3); text-decoration: none; font-size: 0.82rem; font-weight: 600; text-align: center; }
+  .more-grid a.active { color: var(--brass); background: rgba(227, 179, 65, 0.1); }
+  .more-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+  .more-foot a, .more-foot button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: none; border: 0; color: var(--pencil); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .more-foot .btn-primary { color: #fff; margin-left: auto; }
   .page { padding: 1rem; }
   .home-top { grid-template-columns: 1fr; gap: 1.2rem; }
   .home-board { display: none; }
@@ -814,3 +825,15 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 .duel-wait { aspect-ratio: 1; width: 100%; display: grid; place-items: center; border-radius: 5px; background: rgba(255, 255, 255, 0.04); font-size: 1.3rem; text-align: center; padding: 1rem; }
 .duel-count { font-size: 6rem; font-weight: 800; color: var(--brass); }
 .duel-result h2 { margin: 4px 0; }
+
+.home-more { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.home-more .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; }
+@media (max-width: 860px) {
+  /* In a duel the clock and score sit above the board, where you can see them while solving */
+  .duel-game .duel-panel { order: -1; display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px; padding: 8px; }
+  .duel-game .duel-clock { font-size: 1.4rem; padding: 4px 8px; display: flex; align-items: center; }
+  .duel-game .duel-score { padding: 6px 8px; gap: 6px; grid-template-columns: 1fr auto; }
+  .duel-game .duel-score .duel-strikes { grid-column: 1 / -1; }
+  .duel-game .duel-score strong { font-size: 1.2rem; }
+  .duel-game .duel-panel > p, .duel-game .duel-result { grid-column: 1 / -1; margin: 0; }
+}

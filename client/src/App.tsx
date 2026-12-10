@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, waitForServer } from "./lib/api";
 import { tcLabel } from "./lib/chess";
 import { emitAck } from "./lib/socket";
@@ -32,7 +32,7 @@ const NAV = [
   { to: "/puzzles", label: "Puzzles", icon: "puzzle" },
   { to: "/duel", label: "Puzzle Duel", icon: "bolt" },
   { to: "/lessons", label: "Lessons", icon: "bulb" },
-  { to: "/coordinates", label: "Coordinates", icon: "eye" },
+  { to: "/coordinates", label: "Coordinates", icon: "grid" },
   { to: "/computer", label: "Computer", icon: "bot" },
   { to: "/analysis", label: "Analysis", icon: "analysis" },
   { to: "/watch", label: "Watch", icon: "watch" },
@@ -43,6 +43,15 @@ export default function App() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [waking, setWaking] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setMoreOpen(false), [pathname]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMoreOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [moreOpen]);
 
   useEffect(() => {
     waitForServer(() => setWaking(true)).then(() => setWaking(false));
@@ -93,7 +102,7 @@ export default function App() {
         </Link>
         <nav className="nav">
           {NAV.map((n) => <NavLink key={n.to} to={n.to}><Icon name={n.icon} />{n.label}</NavLink>)}
-          {registered && <NavLink to="/insights"><Icon name="analysis" />Insights</NavLink>}
+          {registered && <NavLink to="/insights"><Icon name="trend" />Insights</NavLink>}
           {registered && <NavLink to="/friends"><Icon name="friends" />Friends{requests > 0 && <span className="count-badge" aria-label={`${requests} friend requests`}>{requests}</span>}</NavLink>}
         </nav>
         <div className="side-user">
@@ -169,8 +178,42 @@ export default function App() {
         <NavLink to="/play"><Icon name="play" size={22} />Play</NavLink>
         <NavLink to="/puzzles"><Icon name="puzzle" size={22} />Puzzles</NavLink>
         <NavLink to="/computer"><Icon name="bot" size={22} />Bots</NavLink>
-        <NavLink to={user && !user.guest ? `/@/${user.username}` : "/login"}><Icon name={user && !user.guest ? "user" : "login"} size={22} />{user && !user.guest ? "Me" : "Log in"}</NavLink>
+        <button className={moreOpen ? "active" : ""} aria-expanded={moreOpen} aria-controls="more-sheet" onClick={() => setMoreOpen((o) => !o)}>
+          <Icon name="menu" size={22} />More{requests > 0 && <span className="count-badge tab-badge" aria-label={`${requests} friend requests`}>{requests}</span>}
+        </button>
       </nav>
+      {moreOpen && (
+        <div className="more-backdrop" onClick={() => setMoreOpen(false)}>
+          <div id="more-sheet" className="more-sheet" role="dialog" aria-label="More" onClick={(e) => e.stopPropagation()}>
+            <div className="more-grid">
+              {[
+                { to: "/duel", label: "Puzzle Duel", icon: "bolt" },
+                { to: "/lessons", label: "Lessons", icon: "bulb" },
+                { to: "/coordinates", label: "Coordinates", icon: "grid" },
+                { to: "/analysis", label: "Analysis", icon: "analysis" },
+                { to: "/watch", label: "Watch", icon: "watch" },
+                { to: "/leaderboard", label: "Rankings", icon: "trophy" },
+                ...(registered ? [{ to: "/insights", label: "Insights", icon: "trend" }, { to: "/friends", label: requests > 0 ? `Friends (${requests})` : "Friends", icon: "friends" }] : []),
+              ].map((n) => <NavLink key={n.to} to={n.to}><Icon name={n.icon} size={22} />{n.label}</NavLink>)}
+            </div>
+            <div className="more-foot">
+              {registered ? (
+                <>
+                  <NavLink to={`/@/${user!.username}`}><Icon name="user" />{user!.username}</NavLink>
+                  <NavLink to="/settings"><Icon name="settings" />Settings</NavLink>
+                  <button onClick={() => { setMoreOpen(false); logout(); }}><Icon name="logout" />Log out</button>
+                </>
+              ) : (
+                <>
+                  <NavLink to="/settings"><Icon name="settings" />Board settings</NavLink>
+                  <NavLink to="/login"><Icon name="login" />Log in</NavLink>
+                  <NavLink to="/register" className="btn btn-primary">Sign up – free</NavLink>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
