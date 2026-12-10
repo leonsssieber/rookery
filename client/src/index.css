@@ -841,19 +841,45 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
   .duel-game .duel-panel > p, .duel-game .duel-result { grid-column: 1 / -1; margin: 0; }
 }
 
-/* ---------- Puzzle path map ---------- */
-.trail-wrap { position: relative; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: #25303a; box-shadow: var(--shadow-panel, 0 12px 40px rgba(0, 0, 0, 0.28)); height: min(var(--board-size, 640px), calc(100vh - 3rem)); min-height: 420px; }
-.trail-scroll { flex: 1; overflow-y: auto; scrollbar-width: thin; }
-.trail-scroll { background: linear-gradient(180deg, #25303a, #2d4a33); }
-.trail-scroll svg { display: block; max-width: 400px; margin: 0 auto; }
-.puzzles-page.on-map .puzzle-panel .puzzle-status, .puzzles-page.on-map .puzzle-panel .icon-bar, .puzzles-page.on-map .puzzle-panel .puzzle-opts, .puzzles-page.on-map .puzzle-panel .puzzle-info { display: none; }
-.trail-foot { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgba(20, 24, 29, 0.92); border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.trail-level { display: flex; align-items: center; gap: 8px; }
-.trail-level strong { font-size: 1.05rem; }
-.trail-level .path-streak { margin-left: auto; }
-.trail-go { width: 100%; min-height: 52px; font-size: 1.1rem; }
-.stone.here { animation: stone-bob 2.4s ease-in-out infinite; }
-@keyframes stone-bob { 50% { transform: translateY(-3px); } }
+/* ---------- Puzzle path map ----------
+   Built from the site's own parts: the level tiles are the same soft rounded tiles as the buttons
+   (teal = done, brass = where you are), so the glass style restyles them too. */
+.trail-wrap { position: relative; display: flex; flex-direction: column; padding: 0; margin: 0; overflow: hidden; height: min(var(--board-size, 640px), calc(100vh - 3rem)); min-height: 420px; }
+.trail-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.trail-head-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.trail-head-text strong { font-size: 1.15rem; }
+.trail-head-text span { color: var(--pencil); font-size: 0.82rem; }
+.trail-next { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); color: var(--pencil); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.trail-scroll { flex: 1; overflow-y: auto; scrollbar-width: thin; background: radial-gradient(420px 320px at 50% 60%, rgba(227, 179, 65, 0.05), transparent 70%); }
+.trail-col { position: relative; margin: 0 auto; }
+.trail-lines { position: absolute; inset: 0; }
+.trail-line { fill: none; stroke: var(--rail); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1 13; }
+.trail-line.done { stroke: var(--go); stroke-dasharray: none; opacity: 0.85; }
+.trail-node { position: absolute; transform: translate(-50%, -50%); width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--btn); box-shadow: var(--btn-shadow); color: var(--pencil); font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.trail-node.milestone { width: 56px; height: 56px; outline: 2px solid rgba(255, 255, 255, 0.08); outline-offset: 3px; }
+.trail-node.done { background: linear-gradient(180deg, var(--go-hover), var(--go)); box-shadow: var(--go-shadow); color: #fff; }
+.trail-node.here { width: 72px; height: 72px; background: radial-gradient(circle at 50% 30%, var(--brass-hi), var(--brass) 70%); color: var(--brass-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 4px 0 var(--brass-edge), 0 0 0 7px rgba(227, 179, 65, 0.16), 0 10px 24px rgba(0, 0, 0, 0.35); z-index: 1; }
+.trail-node.here .path-pawn { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); margin-top: -4px; }
+.trail-you { position: absolute; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; line-height: 1.15; white-space: nowrap; padding: 4px 10px; border-radius: 10px; background: var(--table); color: var(--brass); font-size: 0.75rem; font-weight: 800; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
+.trail-gate { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; background: var(--table-2); border: 1px dashed var(--rail-2); color: var(--pencil); }
+.trail-gate span { display: flex; flex-direction: column; line-height: 1.2; }
+.trail-gate strong { color: var(--chalk); }
+.trail-gate small { font-size: 0.72rem; }
+.trail-foot { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.trail-level { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--pencil); font-size: 0.85rem; }
+.trail-level strong { color: var(--chalk); }
+.trail-go { width: 100%; min-height: 50px; font-size: 1.1rem; }
+@media (prefers-reduced-motion: no-preference) { .trail-node.here { animation: trail-glow 2.6s ease-in-out infinite; } }
+@keyframes trail-glow { 50% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 4px 0 var(--brass-edge), 0 0 0 11px rgba(227, 179, 65, 0.1), 0 10px 24px rgba(0, 0, 0, 0.35); } }
+[data-ui="glass"] .trail-node:not(.here) { border: 1px solid var(--glass-line); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+[data-ui="glass"] .trail-gate { background: rgba(255, 255, 255, 0.05); border-color: var(--glass-line); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+.trail-you.right { left: calc(100% + 12px); }
+.trail-you.left { right: calc(100% + 12px); }
+.trail-you small { color: var(--pencil); font-weight: 600; font-size: 0.68rem; }
+[data-ui="glass"] .trail-you { background: rgba(18, 22, 28, 0.6); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+[data-ui="glass"] .trail-head, [data-ui="glass"] .trail-foot { border-color: var(--glass-line); }
 .puzzles-page .board-col { position: relative; }
 .pz-m { display: none; }
 
@@ -895,5 +921,6 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
   .pz-actions > button:disabled { opacity: 0.4; }
   .pz-actions .pz-next { flex-direction: row; gap: 6px; background: var(--go, #1d7f6c); color: #fff; font-size: 1.05rem; box-shadow: var(--go-shadow, none); }
   .pz-actions .done-today { background: rgba(255, 255, 255, 0.06); color: var(--pencil); font-size: 0.85rem; }
-  .trail-wrap { border-radius: 0; height: calc(100dvh - 62px - 46px - env(safe-area-inset-bottom)); min-height: 360px; }
+  .trail-wrap { margin: 0 8px; height: calc(100dvh - 62px - 54px - env(safe-area-inset-bottom)); min-height: 360px; }
 }
+.puzzles-page.on-map .puzzle-panel .puzzle-status, .puzzles-page.on-map .puzzle-panel .icon-bar, .puzzles-page.on-map .puzzle-panel .puzzle-opts, .puzzles-page.on-map .puzzle-panel .puzzle-info { display: none; }
