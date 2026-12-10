@@ -8,3 +8,6 @@ data/*.log
 *.db
 .DS_Store
 .claude/settings.local.json
+
+# bot calibration match logs
+tools/*.jsonl

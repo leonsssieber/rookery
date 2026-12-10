@@ -10,6 +10,7 @@ import { MoveList } from "../components/MoveList";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { buildPgn, dests, formatClock, isPromotion, sideOf, tcLabel } from "../lib/chess";
+import { pickMove } from "../lib/botmove";
 import { BOT_LEVELS, Engine, type BotLevel } from "../lib/engine";
 import { playMoveSound, sound } from "../lib/sound";
 import { QUICK_TCS } from "./PlayOnline";
@@ -86,6 +87,8 @@ export default function Computer() {
     try {
       const g = JSON.parse(localStorage.getItem(SAVE_KEY) || "null") as BotGame | null;
       if (g?.clock) g.turnStart = Date.now(); // time spent away from the page doesn't count
+      // Saved games keep a copy of their level: use today's settings for that level number.
+      if (g?.level) g.level = BOT_LEVELS[g.level.level - 1] ?? g.level;
       return g;
     } catch { return null; }
   });
@@ -183,11 +186,8 @@ export default function Computer() {
     const target = thinkTime(chess, lvl, game.clock && game.uci.length >= 2 ? left(turn) : null, game.tc?.increment ?? 0);
     (async () => {
       let move: string;
-      const legal = chess.moves({ verbose: true });
-      if (Math.random() < lvl.randomChance) {
-        const m = legal[Math.floor(Math.random() * legal.length)];
-        move = m.from + m.to + (m.promotion || "");
-      } else move = await engine.current!.bestMove(fen, { ...lvl, movetime: Math.round(Math.min(lvl.movetime, Math.max(80, target * 0.8))) });
+      if (lvl.style) move = pickMove(await engine.current!.candidates(fen, lvl.style.depth), lvl.style).move;
+      else move = await engine.current!.bestMove(fen, { ...lvl, movetime: Math.round(Math.min(lvl.movetime, Math.max(80, target * 0.8))) });
       await new Promise((r) => setTimeout(r, Math.max(0, target - (Date.now() - started))));
       if (cancelled) return;
       setThinking(false);

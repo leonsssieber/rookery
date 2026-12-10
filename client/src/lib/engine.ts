@@ -1,5 +1,6 @@
 // Stockfish 19 (lite, single-threaded WASM) running in a Web Worker.
 // Stockfish is GPL-3 licensed: see /engine/COPYING.txt and the Licenses page.
+import { parseCandidates, type Candidate, type WeakStyle } from "./botmove";
 
 export interface EngineLine { multipv: number; depth: number; cp: number | null; mate: number | null; pv: string[] }
 
@@ -7,26 +8,26 @@ export interface BotLevel {
   level: number;
   name: string;
   elo: number;
-  // How the engine is limited at this level
-  skill?: number;      // Stockfish "Skill Level" 0–20
+  // How the engine is limited at this level (one of these):
+  style?: WeakStyle;   // weak levels: every move scored at a fixed depth, then a weighted pick (lib/botmove.ts)
   limitElo?: number;   // UCI_LimitStrength + UCI_Elo (Stockfish supports 1320–3190)
-  depth?: number;
-  movetime: number;
-  randomChance: number; // chance to play a random legal move instead (makes the lowest levels human-like)
+  skill?: number;      // Stockfish "Skill Level" 0–20 (full strength)
+  movetime: number;    // thinking time for the levels without a style
 }
 
+// Ratings measured with tools/calibrate-bots.mjs (see the note there on what they mean).
 export const BOT_LEVELS: BotLevel[] = [
-  { level: 1, name: "Pawn", elo: 400, skill: 0, depth: 1, movetime: 150, randomChance: 0.35 },
-  { level: 2, name: "Scout", elo: 600, skill: 0, depth: 2, movetime: 200, randomChance: 0.2 },
-  { level: 3, name: "Squire", elo: 800, skill: 1, depth: 3, movetime: 250, randomChance: 0.12 },
-  { level: 4, name: "Knight", elo: 1000, skill: 3, depth: 4, movetime: 300, randomChance: 0.06 },
-  { level: 5, name: "Bishop", elo: 1200, skill: 5, depth: 6, movetime: 400, randomChance: 0.03 },
-  { level: 6, name: "Rook", elo: 1400, limitElo: 1400, movetime: 500, randomChance: 0 },
-  { level: 7, name: "Castle", elo: 1700, limitElo: 1700, movetime: 600, randomChance: 0 },
-  { level: 8, name: "Queen", elo: 2000, limitElo: 2000, movetime: 800, randomChance: 0 },
-  { level: 9, name: "Master", elo: 2400, limitElo: 2400, movetime: 1000, randomChance: 0 },
-  { level: 10, name: "Grandmaster", elo: 2800, limitElo: 2800, movetime: 1200, randomChance: 0 },
-  { level: 11, name: "Full strength", elo: 3200, skill: 20, movetime: 2000, randomChance: 0 },
+  { level: 1, name: "Pawn", elo: 400, style: { depth: 6, temperature: 290 }, movetime: 0 },
+  { level: 2, name: "Scout", elo: 600, style: { depth: 6, temperature: 225 }, movetime: 0 },
+  { level: 3, name: "Squire", elo: 800, style: { depth: 6, temperature: 165 }, movetime: 0 },
+  { level: 4, name: "Knight", elo: 1000, style: { depth: 6, temperature: 136 }, movetime: 0 },
+  { level: 5, name: "Bishop", elo: 1200, style: { depth: 6, temperature: 107 }, movetime: 0 },
+  { level: 6, name: "Rook", elo: 1400, limitElo: 1400, movetime: 500 },
+  { level: 7, name: "Castle", elo: 1700, limitElo: 1700, movetime: 600 },
+  { level: 8, name: "Queen", elo: 2000, limitElo: 2000, movetime: 800 },
+  { level: 9, name: "Master", elo: 2400, limitElo: 2400, movetime: 1000 },
+  { level: 10, name: "Grandmaster", elo: 2800, limitElo: 2800, movetime: 1200 },
+  { level: 11, name: "Full strength", elo: 3200, skill: 20, movetime: 2000 },
 ];
 
 export class Engine {
@@ -76,12 +77,29 @@ export class Engine {
     this.send("setoption name MultiPV value 1");
   }
 
+  /** Every legal move with its score, searched to a fixed depth at full strength (for the weak levels). */
+  candidates(fen: string, depth: number): Promise<Candidate[]> {
+    return this.exclusive(async () => {
+      await this.ready;
+      this.send("setoption name UCI_LimitStrength value false");
+      this.send("setoption name Skill Level value 20");
+      this.send("setoption name MultiPV value 256");
+      this.send("ucinewgame");
+      this.send(`position fen ${fen}`);
+      const lines = await this.cmdUntil(`go depth ${depth}`, (l) => l.startsWith("bestmove"));
+      this.send("setoption name MultiPV value 1");
+      const cands = parseCandidates(lines, depth);
+      const best = lines[lines.length - 1].split(" ")[1];
+      return cands.length ? cands : best && best !== "(none)" ? [{ move: best, cp: 0 }] : [];
+    });
+  }
+
   bestMove(fen: string, level: BotLevel): Promise<string> {
     return this.exclusive(async () => {
       await this.configure(level);
       this.send("ucinewgame");
       this.send(`position fen ${fen}`);
-      const go = level.depth ? `go depth ${level.depth} movetime ${level.movetime}` : `go movetime ${level.movetime}`;
+      const go = `go movetime ${level.movetime}`;
       const lines = await this.cmdUntil(go, (l) => l.startsWith("bestmove"));
       return lines[lines.length - 1].split(" ")[1];
     });
