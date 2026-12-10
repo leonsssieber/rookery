@@ -924,3 +924,4 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
   .trail-wrap { margin: 0 8px; height: calc(100dvh - 62px - 54px - env(safe-area-inset-bottom)); min-height: 360px; }
 }
 .puzzles-page.on-map .puzzle-panel .puzzle-status, .puzzles-page.on-map .puzzle-panel .icon-bar, .puzzles-page.on-map .puzzle-panel .puzzle-opts, .puzzles-page.on-map .puzzle-panel .puzzle-info { display: none; }
+.lesson-auto { margin-top: 0.75rem; }

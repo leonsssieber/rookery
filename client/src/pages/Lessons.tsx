@@ -66,6 +66,20 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   );
 }
 
+const AUTO_KEY = "rookery.lessonAutoNext";
+/** "Auto continue": after you solve a step or a practice puzzle, move on by itself. Remembered on this device. */
+function useAutoNext() {
+  const [on, setOn] = useState(() => localStorage.getItem(AUTO_KEY) === "on");
+  const toggle = (v: boolean) => { setOn(v); localStorage.setItem(AUTO_KEY, v ? "on" : "off"); };
+  const box = (
+    <label className="check small lesson-auto" title="Go on to the next step by itself once you've found the move">
+      <input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} />
+      Auto continue
+    </label>
+  );
+  return { on, box };
+}
+
 function StepView({ step, onNext, header, back }: { step: LessonStep; onNext: () => void; header: React.ReactNode; back: () => void }) {
   const interactive = !!step.moves;
   const [ply, setPly] = useState(0);
@@ -75,6 +89,13 @@ function StepView({ step, onNext, header, back }: { step: LessonStep; onNext: ()
   const [altDone, setAltDone] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const auto = useAutoNext();
+  // Solved with auto continue on: move on after a moment (long enough to read the short "Well done" line).
+  useEffect(() => {
+    if (!interactive || status !== "done" || !auto.on) return;
+    const t = window.setTimeout(onNext, 1800);
+    return () => clearTimeout(t);
+  }, [status, auto.on]);
 
   const learner = new Chess(step.fen).turn();
   const chess = useMemo(() => {
@@ -140,6 +161,7 @@ function StepView({ step, onNext, header, back }: { step: LessonStep; onNext: ()
           {interactive && status !== "done" && <button className="btn btn-sm" onClick={() => setHint(true)}>Hint</button>}
           <button className="btn btn-primary" onClick={onNext} disabled={status !== "done"}>Next</button>
         </div>
+        {interactive && auto.box}
       </aside>
     </>
   );
@@ -162,6 +184,14 @@ function Practice({ lesson, onDone, next }: { lesson: Lesson; onDone: () => void
   useEffect(() => { if (finished) onDone(); }, [finished]);
 
   const over = state.status === "solved" || state.status === "failed";
+  const goNext = () => { setN((x) => x + 1); if (n + 1 < PRACTICE) { setPuzzle(null); void load(); } };
+  const auto = useAutoNext();
+  // Only after a solve: when the solution was shown, you get time to look at it.
+  useEffect(() => {
+    if (state.status !== "solved" || !auto.on || finished) return;
+    const t = window.setTimeout(goNext, 1200);
+    return () => clearTimeout(t);
+  }, [state.status, auto.on, puzzle?.id]);
   return (
     <>
       <div className="board-col">{puzzle && <PuzzleBoard puzzle={puzzle} state={state} />}</div>
@@ -182,8 +212,9 @@ function Practice({ lesson, onDone, next }: { lesson: Lesson; onDone: () => void
           <div className="row gap wrap">
             {!over && <button className="btn btn-sm" onClick={state.useHint}>Hint</button>}
             {!over && <button className="btn btn-sm btn-ghost" onClick={state.showSolution}>Show solution</button>}
-            {over && <button className="btn btn-primary" onClick={() => { setN((x) => x + 1); if (n + 1 < PRACTICE) { setPuzzle(null); void load(); } }}>{n + 1 < PRACTICE ? "Next puzzle" : "Finish"}</button>}
+            {over && <button className="btn btn-primary" onClick={goNext}>{n + 1 < PRACTICE ? "Next puzzle" : "Finish"}</button>}
           </div>
+          {auto.box}
         </>)}
       </aside>
     </>
