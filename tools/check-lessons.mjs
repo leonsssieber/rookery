@@ -2,7 +2,7 @@
 //  - each FEN is legal and each listed move is legal,
 //  - each learner move (and each "also" move) is as good as Stockfish's best move,
 //  - no other move is just as good (otherwise it must be listed under "also"),
-//  - a mating answer is checked directly: every other mating move must be listed too.
+//  - a mating answer is checked directly (the lesson page accepts any other mate as well).
 // Run from the repo root:  npx --prefix client tsx tools/check-lessons.mjs
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -64,7 +64,8 @@ for (const lesson of LESSONS) {
         const accepted = new Set([mv, ...(k === 0 ? step.also || [] : [])]);
         const mates = c.moves({ verbose: true }).filter((m) => { const t = new Chess(c.fen()); t.move(m); return t.isCheckmate(); }).map(uciOf);
         if (mates.includes(mv)) {
-          for (const m of mates) if (!accepted.has(m)) bad(`step ${i} ply ${k}: ${m} also mates`);
+          // Fine: the lesson page accepts every mating move, at any point in the line.
+          if (mates.length > accepted.size) console.log(`    (other mates accepted too: ${mates.filter((m) => !accepted.has(m)).join(" ")})`);
         } else {
           const lines = await analyse(c.fen());
           if (!lines.length) { bad(`step ${i} ply ${k}: Stockfish could not analyse this position`); ok = false; break; }

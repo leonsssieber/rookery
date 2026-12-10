@@ -5,6 +5,8 @@ import { sound } from "../lib/sound";
 const FILES = "abcdefgh";
 const ROUND_MS = 30_000;
 const BEST_KEY = "rookery.coordsBest";
+const AUTO_KEY = "rookery.coordsAuto";
+const AUTO_WAIT = 4; // seconds between rounds with auto continue
 type Side = "white" | "black";
 type Mode = "find" | "name";
 
@@ -29,6 +31,9 @@ export default function Coordinates() {
   const [last, setLast] = useState<number | null>(null);
   const [choices, setChoices] = useState<string[]>([]);
   const end = useRef(0);
+  const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) === "on");
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const toggleAuto = (v: boolean) => { setAuto(v); localStorage.setItem(AUTO_KEY, v ? "on" : "off"); if (!v) setCountdown(null); };
   const key = `${mode}-${side}`;
 
   const makeChoices = (t: string) => {
@@ -60,8 +65,18 @@ export default function Coordinates() {
     if (running || left > 0) return;
     setLast(score);
     if (score > (best[key] || 0)) { const b = { ...best, [key]: score }; setBest(b); localStorage.setItem(BEST_KEY, JSON.stringify(b)); }
+    if (auto) setCountdown(AUTO_WAIT);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
+
+  // Auto continue: count down after a round, then start the next one.
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown <= 0) { setCountdown(null); start(); return; }
+    const t = setTimeout(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countdown]);
 
   const answer = (sq: string) => {
     if (!running) return;
@@ -120,7 +135,15 @@ export default function Coordinates() {
             </div>
           </div>
           <label className="check small"><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Show coordinates on the board</label>
-          <button className="btn btn-primary" onClick={start}>Start</button>
+          <label className="check small" title="Start the next round by itself a few seconds after one ends">
+            <input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} /> Auto continue
+          </label>
+          {countdown !== null ? (
+            <div className="row gap">
+              <button className="btn btn-primary" onClick={() => { setCountdown(null); start(); }}>Next round in {countdown}…</button>
+              <button className="btn btn-ghost" onClick={() => setCountdown(null)}>Stop</button>
+            </div>
+          ) : <button className="btn btn-primary" onClick={start}>Start</button>}
         </>)}
         {running && (<>
           <div className="coords-time" aria-label="Time left"><i style={{ width: `${(left / ROUND_MS) * 100}%` }} /></div>

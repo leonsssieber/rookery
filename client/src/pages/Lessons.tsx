@@ -100,7 +100,8 @@ function StepView({ step, onNext, header, back }: { step: LessonStep; onNext: ()
   const learner = new Chess(step.fen).turn();
   const chess = useMemo(() => {
     const c = new Chess(step.fen);
-    for (const u of (altDone ? [altDone] : step.moves?.slice(0, ply)) || []) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+    // A different (also good) move replaces the expected one at the ply where it was played.
+    for (const u of (altDone ? [...step.moves!.slice(0, ply), altDone] : step.moves?.slice(0, ply)) || []) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
     return c;
   }, [step.fen, ply, altDone]);
   const lastUci = altDone ?? (ply > 0 ? step.moves![ply - 1] : undefined);
