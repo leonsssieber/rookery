@@ -24,10 +24,12 @@ import Watch from "./pages/Watch";
 // Loaded on first visit, to keep the first download small
 const Insights = lazy(() => import("./pages/Insights"));
 const Coordinates = lazy(() => import("./pages/Coordinates"));
+const Lessons = lazy(() => import("./pages/Lessons"));
 
 const NAV = [
   { to: "/play", label: "Play", icon: "play" },
   { to: "/puzzles", label: "Puzzles", icon: "puzzle" },
+  { to: "/lessons", label: "Lessons", icon: "bulb" },
   { to: "/coordinates", label: "Coordinates", icon: "eye" },
   { to: "/computer", label: "Computer", icon: "bot" },
   { to: "/analysis", label: "Analysis", icon: "analysis" },
@@ -132,6 +134,8 @@ export default function App() {
           <Route path="/game/:id" element={<Game />} />
           <Route path="/computer" element={<Computer />} />
           <Route path="/puzzles" element={<Puzzles />} />
+          <Route path="/lessons" element={<Suspense fallback={<div className="page muted">Loading…</div>}><Lessons /></Suspense>} />
+          <Route path="/lessons/:id" element={<Suspense fallback={<div className="page muted">Loading…</div>}><Lessons /></Suspense>} />
           <Route path="/coordinates" element={<Suspense fallback={<div className="page muted">Loading…</div>}><Coordinates /></Suspense>} />
           <Route path="/analysis" element={<Analysis />} />
           <Route path="/watch" element={<Watch />} />
