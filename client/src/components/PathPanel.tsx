@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { basePoints, DIFFICULTIES, LEVELS_PER_TIER, MAX_LEVEL, pawnSvg, TIERS, type Difficulty, type PathResult, type PathView } from "../lib/path";
+import { useEffect, useRef } from "react";
+import { basePoints, DIFFICULTIES, LEVELS_PER_TIER, MAX_LEVEL, pawnSvg, TIER_COLORS, TIERS, type Difficulty, type PathResult, type PathView } from "../lib/path";
 
-const Flame = () => (
+export const Flame = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c1 3.2-1.6 4.9-1.6 7.4 0 1.3.9 2.2 1.9 2.2 1.6 0 2.3-1.6 1.9-3.4 2.9 1.9 4.8 4.9 4.8 7.9 0 3.7-3.1 6.4-7 6.4s-7-2.7-7-6.4c0-4.7 4.2-7.5 7-14.1z" fill="currentColor" /></svg>
 );
 
@@ -10,9 +10,8 @@ export const Pawn = ({ tier, size = 40, id }: { tier: number; size?: number; id:
   <span className="path-pawn" dangerouslySetInnerHTML={{ __html: pawnSvg(tier, size, id) }} />
 );
 
-export function PathPanel(p: { view: PathView; result: PathResult | null; difficulty: Difficulty; setDifficulty: (d: Difficulty) => void }) {
+export function PathPanel(p: { view: PathView; result: PathResult | null; difficulty: Difficulty; setDifficulty: (d: Difficulty) => void; onMap?: () => void }) {
   const { view: v, result: r } = p;
-  const [map, setMap] = useState(false);
   const pct = Math.min(100, (v.levelPoints / v.levelNeed) * 100);
   const lastLevel = v.level >= MAX_LEVEL;
   return (
@@ -23,10 +22,8 @@ export function PathPanel(p: { view: PathView; result: PathResult | null; diffic
           <strong>{TIERS[v.tier]} {v.tierLevel}</strong>
           <span className="muted small">Level {v.level} of {MAX_LEVEL}{v.prestige > 0 ? ` · prestige ${v.prestige}` : ""} · puzzles about {v.target}</span>
         </div>
-        <button className="btn btn-sm btn-ghost" onClick={() => setMap((m) => !m)} aria-expanded={map}>{map ? "Hide map" : "Map"}</button>
+        {p.onMap && <button className="btn btn-sm btn-ghost" onClick={p.onMap}>Map</button>}
       </div>
-
-      {map && <PathMap view={v} />}
 
       <div className="path-bar" role="progressbar" aria-valuemin={0} aria-valuemax={v.levelNeed} aria-valuenow={v.levelPoints} aria-label="Points to the next level">
         <span style={{ width: `${pct}%` }} />
@@ -73,37 +70,90 @@ export function PathPanel(p: { view: PathView; result: PathResult | null; diffic
   );
 }
 
-/** The 20 levels of the current tier as a winding path, and the tiers ahead. */
-function PathMap({ view: v }: { view: PathView }) {
-  const cols = 5, w = 280, rowH = 46;
-  const pts = Array.from({ length: LEVELS_PER_TIER }, (_, i) => {
-    const row = Math.floor(i / cols), c = i % cols;
-    const col = row % 2 === 0 ? c : cols - 1 - c; // snake
-    return { x: 28 + col * ((w - 56) / (cols - 1)), y: 22 + row * rowH, n: i + 1 };
-  });
-  const d = pts.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ");
+/** The 20 levels of the current tier as a trail of stepping stones, climbing from the bottom. */
+export function PathTrail({ view: v, onStart }: { view: PathView; onStart: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const W = 320, STEP = 84, TOP = 150, BOTTOM = 70;
+  const H = TOP + (LEVELS_PER_TIER - 1) * STEP + BOTTOM;
+  const [light, dark, trim] = TIER_COLORS[v.tier];
+  const stones = Array.from({ length: LEVELS_PER_TIER }, (_, i) => ({
+    n: i + 1,
+    x: W / 2 + Math.sin(i * 0.95) * 78,
+    y: H - BOTTOM - i * STEP,
+  }));
+  // Simple trees and bushes on the side away from the trail, the same every time.
+  const scenery = stones.filter((_, i) => i % 3 === 1).map((s, k) => ({ x: s.x > W / 2 ? s.x - 120 + (k % 2) * 14 : s.x + 116 - (k % 2) * 14, y: s.y + 8, big: k % 2 === 0 }));
+  const trail = stones.map((s, i) => (i ? `S${(stones[i - 1].x + s.x) / 2 + (i % 2 ? 30 : -30)} ${(stones[i - 1].y + s.y) / 2} ${s.x} ${s.y}` : `M${s.x} ${s.y}`)).join(" ");
+  const pct = Math.min(100, (v.levelPoints / v.levelNeed) * 100);
+  const nextTier = TIERS[v.tier + 1];
+
+  // Start with your own level in view.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const here = stones[v.tierLevel - 1];
+    el.scrollTop = (here.y / H) * el.scrollHeight - el.clientHeight * 0.6;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.tier, v.tierLevel]);
+
   return (
-    <div className="path-map">
-      <svg viewBox={`0 0 ${w} ${22 * 2 + rowH * 3}`} width="100%" aria-label={`${TIERS[v.tier]}: level ${v.tierLevel} of ${LEVELS_PER_TIER}`}>
-        <path d={d} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d={pts.slice(0, v.tierLevel).map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ")} fill="none" stroke="#6fb84a" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        {pts.map((p) => {
-          const done = p.n < v.tierLevel, here = p.n === v.tierLevel;
-          return (
-            <g key={p.n}>
-              <circle cx={p.x} cy={p.y} r={here ? 15 : 11} fill={done ? "#6fb84a" : here ? "#2e3238" : "#3a3f46"} stroke={here ? "#6fb84a" : "rgba(255,255,255,0.12)"} strokeWidth={here ? 3 : 1.5} />
-              <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize={here ? 12 : 10} fontWeight={700} fill={done ? "#fff" : here ? "#fff" : "#9aa0a8"}>{p.n}</text>
+    <div className="trail-wrap" style={{ ["--tier-light" as string]: light, ["--tier-dark" as string]: dark }}>
+      <div className="trail-scroll" ref={box}>
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${TIERS[v.tier]} path: level ${v.tierLevel} of ${LEVELS_PER_TIER}`}>
+          <defs>
+            <linearGradient id="trail-ground" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#25303a" /><stop offset="1" stopColor="#2d4a33" />
+            </linearGradient>
+          </defs>
+          <rect width={W} height={H} fill="url(#trail-ground)" />
+          {/* faint checkered field, a nod to the board */}
+          {Array.from({ length: Math.ceil(H / 40) * 8 }, (_, k) => {
+            const r = Math.floor(k / 8), c = k % 8;
+            return (r + c) % 2 ? <rect key={k} x={c * 40} y={r * 40} width="40" height="40" fill="#ffffff" opacity="0.025" /> : null;
+          })}
+          {nextTier && (
+            <g className="trail-gate">
+              <rect x={W / 2 - 92} y="26" width="184" height="72" rx="14" fill="rgba(0,0,0,0.35)" stroke="rgba(255,255,255,0.12)" />
+              <g transform={`translate(${W / 2 - 78} 36)`} dangerouslySetInnerHTML={{ __html: pawnSvg(v.tier + 1, 36, "gate") }} />
+              <text x={W / 2 - 30} y="56" fill="#f0eee9" fontSize="15" fontWeight="800">{nextTier}</text>
+              <text x={W / 2 - 30} y="76" fill="#b9bdc4" fontSize="11">after level {LEVELS_PER_TIER}</text>
             </g>
-          );
-        })}
-      </svg>
-      <div className="path-tiers">
-        {TIERS.map((t, i) => (
-          <div key={t} className={`path-tier ${i < v.tier ? "done" : i === v.tier ? "here" : "locked"}`} title={t}>
-            <Pawn tier={i} size={24} id={`map${i}`} />
-            <small>{t}</small>
-          </div>
-        ))}
+          )}
+          <path d={trail} fill="none" stroke="rgba(0,0,0,0.3)" strokeWidth="30" strokeLinecap="round" />
+          <path d={trail} fill="none" stroke="#c9b58c" strokeOpacity="0.28" strokeWidth="22" strokeLinecap="round" strokeDasharray="2 10" />
+          {scenery.map((t, k) => (
+            <g key={k} transform={`translate(${t.x} ${t.y})`} aria-hidden="true">
+              <ellipse cx="0" cy="20" rx={t.big ? 22 : 15} ry="6" fill="rgba(0,0,0,0.25)" />
+              {t.big && <rect x="-3" y="2" width="6" height="18" rx="2" fill="#6b4a2b" />}
+              <circle cx="0" cy={t.big ? -8 : 8} r={t.big ? 20 : 13} fill="#3f7a3a" />
+              <circle cx={t.big ? -8 : -5} cy={t.big ? -14 : 4} r={t.big ? 10 : 6} fill="#5a9a4c" />
+            </g>
+          ))}
+          {stones.map((s) => {
+            const done = s.n < v.tierLevel, here = s.n === v.tierLevel;
+            const top = done ? "#7cc35a" : here ? light : "#59606a";
+            const side = done ? "#4d8a36" : here ? dark : "#3c4249";
+            return (
+              <g key={s.n} transform={`translate(${s.x} ${s.y}) scale(1.25)`}><g className={here ? "stone here" : "stone"}>
+                <path d="M0 4 L38 -16 L0 -36 L-38 -16 Z" transform="translate(0 12)" fill={side} />
+                <path d="M0 0 L38 -16 L0 -32 L-38 -16 Z" transform="translate(0 12)" fill={top} stroke={here ? trim : "rgba(255,255,255,0.15)"} strokeWidth={here ? 2 : 1} />
+                {done ? <path d="M-9 -5 l6 6 12 -12" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+                  : !here && <text y="2" textAnchor="middle" fontSize="16" fontWeight="800" fill="#d5d8dd">{s.n}</text>}
+                {here && <g transform="translate(-20 -60)" dangerouslySetInnerHTML={{ __html: pawnSvg(v.tier, 40, "here") }} />}
+              </g></g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="trail-foot">
+        <div className="trail-level">
+          <span dangerouslySetInnerHTML={{ __html: pawnSvg(v.tier, 22, "foot") }} />
+          <strong>{TIERS[v.tier]} {v.tierLevel}</strong>
+          <span className="muted small">{v.levelPoints} / {v.levelNeed}</span>
+          <span className={`path-streak ${v.streak >= 2 ? "hot" : ""}`}><Flame /> {v.streak}</span>
+        </div>
+        <div className="path-bar"><span style={{ width: `${pct}%` }} /></div>
+        <button className="btn btn-primary btn-lg trail-go" onClick={onStart}>Solve puzzles</button>
       </div>
     </div>
   );

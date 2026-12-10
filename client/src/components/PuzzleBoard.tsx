@@ -115,8 +115,18 @@ export function usePuzzle(puzzle: Puzzle | null, onFirstResult: (solved: boolean
     setHint(true);
   };
 
+  /** Play the puzzle again from the start. Already reported, so it changes no rating or points. */
+  const retry = () => {
+    if (!puzzle) return;
+    clearTimeout(timer.current);
+    failed.current = false; // reported already, so a second solve changes nothing
+    setStatus("playing"); setHint(false); setGood(null);
+    setMoveState({ id: puzzle.id, list: [puzzle.moves[0]] });
+    setRev((r) => r + 1);
+  };
+
   const solverColor: "w" | "b" = puzzle ? (new Chess(puzzle.fen).turn() === "w" ? "b" : "w") : "w";
-  return { chess, uci, status, play, showSolution, useHint, hint, solverColor, setStatus, rev, good };
+  return { chess, uci, status, play, showSolution, useHint, retry, hint, solverColor, setStatus, rev, good };
 }
 
 export function PuzzleBoard({ puzzle, state }: { puzzle: Puzzle; state: ReturnType<typeof usePuzzle> }) {

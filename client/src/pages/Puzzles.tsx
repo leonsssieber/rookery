@@ -5,8 +5,8 @@ import { PuzzleBoard, usePuzzle } from "../components/PuzzleBoard";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dailyPuzzle, loadIndex, localPuzzleRating, markSeen, pickInRange, pickPuzzle, themeName, updateLocalPuzzleRating, type Puzzle } from "../lib/puzzles";
-import { localPathView, OFFSET, reportLocal, type Difficulty, type PathResult, type PathView } from "../lib/path";
-import { PathPanel } from "../components/PathPanel";
+import { localPathView, OFFSET, pawnSvg, reportLocal, TIERS, type Difficulty, type PathResult, type PathView } from "../lib/path";
+import { Flame, PathPanel, PathTrail } from "../components/PathPanel";
 
 type Mode = "rated" | "path" | "custom" | "daily" | "timed" | "survival";
 // Custom practice: a rating range relative to yours, any rating, or one you type in.
@@ -39,6 +39,8 @@ export default function Puzzles() {
   const [theme, setTheme] = useState(() => localStorage.getItem("rookery.puzzleTheme") || "");
   const [path, setPath] = useState<PathView>(localPathView);
   const [pathResult, setPathResult] = useState<PathResult | null>(null);
+  // Path mode opens on the map; "Solve puzzles" goes to the board.
+  const [pathMap, setPathMap] = useState(true);
   const [difficulty, setDifficultyState] = useState<Difficulty>(() => (localStorage.getItem("rookery.pathDifficulty") as Difficulty) || "medium");
   const setDifficulty = (d: Difficulty) => { setDifficultyState(d); localStorage.setItem("rookery.pathDifficulty", d); };
   // Accounts keep their path on the server: wait for it before picking a path puzzle.
@@ -81,7 +83,7 @@ export default function Puzzles() {
     setPuzzle(p);
   }, [mode, rating, theme, range, rMin, rMax, path.level, path.target, pathReady, difficulty]);
 
-  const chooseMode = (m: Mode) => { setMode(m); localStorage.setItem("rookery.puzzleMode", m); };
+  const chooseMode = (m: Mode) => { if (m === "path") setPathMap(true); setMode(m); localStorage.setItem("rookery.puzzleMode", m); };
   useEffect(() => { if (mode !== "timed" && mode !== "survival") void next(mode); else { setPuzzle(null); setRun(null); } }, [mode, theme, range, pathReady]);
   // A new difficulty on the path takes effect with a fresh puzzle (unless one is half-solved).
   const firstDiff = useRef(true);
@@ -156,11 +158,38 @@ export default function Puzzles() {
 
   const isRun = mode === "timed" || mode === "survival";
   const toMove = state.solverColor === "w" ? "White" : "Black";
+  const done = state.status === "solved" || state.status === "failed";
+  const statusTitle = !puzzle ? "" : state.uci.length === 0 ? "Opponent moves…" :
+    state.status === "playing" ? (state.good ? "Correct, keep going" : `${toMove} to move`) :
+    state.status === "wrong" ? "Not that one" :
+    state.status === "solved" ? "Solved!" + (streak > 1 ? ` ${streak} in a row` : "") : "Solution shown";
+  const statusSub = !puzzle ? "" : state.uci.length === 0 ? "Watch the last move" :
+    state.status === "playing" ? (state.hint ? "Move the highlighted piece" : state.good ? "Find the next move" : "Find the best move") :
+    state.status === "wrong" ? "Try again" :
+    mode === "path" && pathResult ? (pathResult.gained ? `+${pathResult.gained} points${pathResult.levelUp ? ` · ${TIERS[pathResult.tier]} ${pathResult.tierLevel}!` : ""}` : "No points this time") :
+    mode === "rated" && lastDiff !== null ? `Rating ${rating} (${lastDiff >= 0 ? "+" : ""}${lastDiff})` :
+    `Puzzle rated ${puzzle.rating}`;
+  const showBoard = !!puzzle && (!isRun || (!!run && !run.over));
+  const onMap = mode === "path" && pathMap;
+  const pathPct = Math.min(100, (path.levelPoints / path.levelNeed) * 100);
 
   return (
-    <div className="game-layout">
+    <div className={`game-layout puzzles-page${onMap ? " on-map" : ""}${showBoard && !onMap ? " solving" : ""}`}>
       <div className="board-col">
-        {puzzle && (!isRun || (run && !run.over)) ? (
+        {/* Phone only: modes, then a status bubble above the board */}
+        <div className="pz-m pz-modes" role="tablist" aria-label="Puzzle mode">
+          {MODES.map((m) => (
+            <button key={m.key} role="tab" aria-selected={mode === m.key} className={mode === m.key ? "active" : ""} onClick={() => chooseMode(m.key)}>{m.label}</button>
+          ))}
+        </div>
+        {showBoard && !onMap && (
+          <div className={`pz-m pz-bubble ${state.status}${state.status === "playing" && state.good ? " good" : ""}`} role="status">
+            <span className={`pz-side side-${state.solverColor}`} aria-hidden="true" />
+            <span className="pz-text"><strong>{statusTitle}</strong><span>{statusSub}</span></span>
+            {done && <span className="pz-tick"><Icon name={state.status === "solved" ? "check" : "eye"} size={18} /></span>}
+          </div>
+        )}
+        {onMap ? <PathTrail view={path} onStart={() => { setPathMap(false); if (!puzzle) void next("path"); }} /> : puzzle && (!isRun || (run && !run.over)) ? (
           <PuzzleBoard puzzle={puzzle} state={state} />
         ) : (
           <div className="board-placeholder card">
@@ -177,6 +206,39 @@ export default function Puzzles() {
             ) : <p className="muted">Loading puzzle…</p>}
           </div>
         )}
+        {showBoard && !onMap && (
+          <div className="pz-m pz-info">
+            {mode === "rated" && <><span className="muted">Rating</span><strong>{rating}</strong>{lastDiff !== null && <span className={lastDiff >= 0 ? "pos" : "neg"}>{lastDiff >= 0 ? `+${lastDiff}` : lastDiff}</span>}{streak > 1 && <span className="path-streak hot"><Flame /> {streak}</span>}</>}
+            {mode === "path" && <>
+              <span className="pz-pawn" dangerouslySetInnerHTML={{ __html: pawnSvg(path.tier, 18, "info") }} />
+              <strong>{TIERS[path.tier]} {path.tierLevel}</strong>
+              <span className="path-bar pz-bar"><span style={{ width: `${pathPct}%` }} /></span>
+              <span className={`path-streak ${path.streak >= 2 ? "hot" : ""}`}><Flame /> {path.streak}</span>
+            </>}
+            {mode === "custom" && <><span className="muted">Practice</span><strong>{customRange()[0]}–{customRange()[1]}</strong><span className="muted small">unrated</span></>}
+            {mode === "daily" && <><span className="muted">Daily puzzle</span><strong>{new Date().toLocaleDateString()}</strong></>}
+            {isRun && run && <>{mode === "timed" ? <strong>{Math.floor(timeLeft / 60000)}:{String(Math.floor((timeLeft % 60000) / 1000)).padStart(2, "0")}</strong> : <strong>Mistakes {run.mistakes}/3</strong>}<span>Solved {run.score}</span></>}
+          </div>
+        )}
+        {showBoard && !onMap && !isRun && (
+          <div className="pz-m pz-actions">
+            {!done ? (
+              <>
+                <button onClick={state.useHint} disabled={state.hint}><Icon name="bulb" size={22} />Hint</button>
+                <button onClick={state.showSolution}><Icon name="eye" size={22} />Solution</button>
+                {mode === "path" ? <button onClick={() => setPathMap(true)}><Icon name="grid" size={22} />Map</button>
+                  : mode !== "daily" ? <button onClick={() => next()}><Icon name="next" size={22} />Skip</button> : null}
+              </>
+            ) : (
+              <>
+                <Link to={`/analysis?fen=${encodeURIComponent(puzzle!.fen)}&moves=${puzzle!.moves.join(",")}`}><Icon name="analysis" size={22} />Analysis</Link>
+                {mode !== "daily" ? <button className="pz-next" onClick={() => next()}><Icon name="next" size={22} />Next</button>
+                  : <span className="pz-next done-today">Come back tomorrow</span>}
+                <button onClick={state.retry}><Icon name="retry" size={22} />Retry</button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       <aside className="side-panel card puzzle-panel">
@@ -187,7 +249,7 @@ export default function Puzzles() {
           ))}
         </div>
 
-        {mode === "path" && <PathPanel view={path} result={pathResult} difficulty={difficulty} setDifficulty={setDifficulty} />}
+        {mode === "path" && <PathPanel view={path} result={pathResult} difficulty={difficulty} setDifficulty={setDifficulty} onMap={onMap ? undefined : () => setPathMap(true)} />}
         {mode === "rated" && (
           <div className="rating-big">
             <small>Rating</small>
@@ -262,7 +324,10 @@ export default function Puzzles() {
                 </>
               )}
               {(state.status === "solved" || state.status === "failed") && (
-                <Link className="btn" to={`/analysis?fen=${encodeURIComponent(puzzle.fen)}&moves=${puzzle.moves.join(",")}`} title="Analyse" aria-label="Analyse"><Icon name="analysis" size={24} /></Link>
+                <>
+                  <Link className="btn" to={`/analysis?fen=${encodeURIComponent(puzzle.fen)}&moves=${puzzle.moves.join(",")}`} title="Analyse" aria-label="Analyse"><Icon name="analysis" size={24} /></Link>
+                  <button className="btn" onClick={state.retry} title="Retry" aria-label="Retry"><Icon name="retry" size={24} /></button>
+                </>
               )}
               {(state.status === "solved" || state.status === "failed" || mode !== "daily") && (
                 <button className={`btn ${state.status === "solved" || state.status === "failed" ? "btn-primary" : ""}`} onClick={() => next()} title={state.status === "solved" || state.status === "failed" ? "Next puzzle" : "Skip"} aria-label={state.status === "solved" || state.status === "failed" ? "Next puzzle" : "Skip"}><Icon name="next" size={26} /></button>
