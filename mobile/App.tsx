@@ -6,8 +6,8 @@ import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleShee
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView as RNWebView } from "react-native-webview";
 
-// react-native-webview 14's typings don't line up with the React 19.3 types this SDK ships
-// (its props collapse to `never`), so the component is typed loosely here.
+// react-native-webview 14's props didn't type-check against the React 19.3 types this SDK ships,
+// so the component is typed loosely here.
 const WebView = RNWebView as unknown as React.ComponentType<any>;
 type WebViewHandle = { goBack: () => void };
 

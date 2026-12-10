@@ -806,6 +806,9 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 @media (max-width: 600px) { .captured piece { width: 16px; height: 16px; } .captured .cap-group piece + piece { margin-left: -10px; } }
 .captured piece.black { filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55)); }
 .captured piece { width: 22px; height: 22px; }
+@media (max-width: 600px) { .captured piece { width: 16px; height: 16px; } .captured .cap-group piece + piece { margin-left: -10px; } .captured { gap: 2px; } }
+.pname { min-width: 0; }
+.captured { flex-wrap: nowrap; overflow: hidden; }
 
 /* Puzzle Duel */
 .duel-lobby { max-width: 640px; }

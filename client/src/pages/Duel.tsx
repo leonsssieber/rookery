@@ -37,6 +37,7 @@ export default function Duel() {
   // Socket events for online duels
   useEffect(() => {
     let s: ReturnType<typeof getSocket> | null = null;
+    let gone = false;
     const onStart = (d: any) => {
       const t = Date.now();
       setResult(null); setIndex(0);
@@ -48,6 +49,7 @@ export default function Duel() {
     const onEnd = (v: any) => { setPlayers(v.players); setResult({ winner: v.winner }); sound.end(); };
     const onStats = (st: any) => setStats(st);
     ensureIdentity().then(() => {
+      if (gone) return;
       s = getSocket();
       s.on("duel:start", onStart); s.on("duel:progress", onProgress); s.on("duel:end", onEnd); s.on("lobby:stats", onStats);
       if (inviteId) {
@@ -56,6 +58,7 @@ export default function Duel() {
       }
     }).catch(() => setError("Couldn't reach the game server. Check your connection and reload."));
     return () => {
+      gone = true;
       s?.off("duel:start", onStart); s?.off("duel:progress", onProgress); s?.off("duel:end", onEnd); s?.off("lobby:stats", onStats);
       s?.emit("duel:cancel");
     };
@@ -148,6 +151,8 @@ function DuelGame({ phase, now, players, setPlayers, result, setResult, index, s
   const over = !!result || left === 0;
   const puzzle = !me.out && !over && started ? phase.puzzles[index] ?? null : null;
   const nextTimer = useRef<number>();
+  const overRef = useRef(false);
+  overRef.current = over;
 
   const answer = (solved: boolean) => {
     const i = index;
@@ -170,7 +175,7 @@ function DuelGame({ phase, now, players, setPlayers, result, setResult, index, s
       if (!p) return;
       const t = 2500 + Math.max(0, p.rating - 500) * 4 + Math.random() * 3000;
       setTimeout(() => {
-        if (!alive) return;
+        if (!alive || overRef.current || Date.now() > phase.endAt) return;
         const failP = 1 / (1 + Math.exp(-(p.rating - BOT_RATING) / 180));
         const solved = Math.random() > failP;
         let stop = false;
@@ -201,6 +206,7 @@ function DuelGame({ phase, now, players, setPlayers, result, setResult, index, s
   const strikesEl = (n: number) => <span className="duel-strikes" aria-label={`${n} of ${phase.strikes} mistakes`}>{Array.from({ length: phase.strikes }, (_, k) => <i key={k} className={k < n ? "x" : ""} />)}</span>;
   const iWon = result && result.winner === phase.seat;
   const iLost = result && result.winner !== null && result.winner !== phase.seat;
+  const verdict = !result ? "Time!" : iWon ? "You won!" : iLost ? "You lost" : "Draw";
 
   return (
     <div className="game-layout duel-game">
@@ -208,7 +214,7 @@ function DuelGame({ phase, now, players, setPlayers, result, setResult, index, s
         {puzzle ? <PuzzleBoard puzzle={puzzle} state={state} /> : (
           <div className="duel-wait">
             {!started ? <span className="duel-count">{countdown}</span>
-              : over ? <span>{iWon ? "You won!" : iLost ? "You lost" : "Draw"}</span>
+              : over ? <span>{verdict}</span>
               : <span>You're out. Waiting for {phase.opponent}…</span>}
           </div>
         )}
@@ -224,8 +230,8 @@ function DuelGame({ phase, now, players, setPlayers, result, setResult, index, s
         {puzzle && <p className="small muted">Puzzle {index + 1} · rated about {puzzle.rating} · {state.solverColor === "w" ? "White" : "Black"} to move</p>}
         {over && (
           <div className="duel-result">
-            <h2>{iWon ? "You won!" : iLost ? "You lost" : "Draw"}</h2>
-            <p className="small">{me.score} – {opp.score}{online ? "" : " against the computer"}</p>
+            <h2>{verdict}</h2>
+            {result && <p className="small">{me.score} – {opp.score}{online ? "" : " against the computer"}</p>}
             <div className="row gap wrap"><button className="btn btn-primary" onClick={again}>Play again</button><Link className="btn" to="/puzzles">Solo puzzles</Link></div>
           </div>
         )}

@@ -1,6 +1,6 @@
 # Rookery test app (Expo)
 
-A small Expo app for trying Rookery on a phone without building the iOS project. It shows the Rookery website full screen in a WebView, so every feature works exactly as on the site. It is a test shell, not the App Store app: that one is the Capacitor project in `client/ios` (see `docs/IOS.md`).
+A small Expo app for trying Rookery on a phone without building the iOS project. It shows the Rookery website full screen in a WebView, so it has the same features as the site. It bundles and passes `expo-doctor`, but it hasn't been tried on a phone yet. It is a test shell, not the App Store app: that one is the Capacitor project in `client/ios` (see `docs/IOS.md`).
 
 ## Run it on your phone
 

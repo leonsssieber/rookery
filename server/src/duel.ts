@@ -46,6 +46,20 @@ export function setupDuels(io: Server, isBlocked: (a: number, b: number) => Prom
     setTimeout(() => duels.delete(d.id), 60_000);
   }
 
+  /** A player left (closed the page or went elsewhere in the app): they're out of the running duel. */
+  function leave(socketId: string) {
+    queue.delete(socketId);
+    for (const [id, inv] of invites) if (inv.socketId === socketId) invites.delete(id);
+    const d = duels.get(bySocket.get(socketId) || "");
+    bySocket.delete(socketId);
+    if (!d || d.over) return;
+    const s = d.a.socketId === socketId ? d.a : d.b;
+    s.out = true;
+    io.to(d.a.socketId).to(d.b.socketId).emit("duel:progress", view(d));
+    const other = s === d.a ? d.b : d.a;
+    if (other.out || other.score > s.score) finish(d);
+  }
+
   // Pair waiting players, oldest first.
   setInterval(async () => {
     const list = [...queue.values()].sort((p, q) => p.since - q.since);
@@ -77,10 +91,7 @@ export function setupDuels(io: Server, isBlocked: (a: number, b: number) => Prom
         queue.set(socket.id, me());
         ack?.({ ok: true, waiting: queue.size });
       });
-      socket.on("duel:cancel", () => {
-        queue.delete(socket.id);
-        for (const [id, inv] of invites) if (inv.socketId === socket.id) invites.delete(id);
-      });
+      socket.on("duel:cancel", () => leave(socket.id));
       socket.on("duel:invite", (_: unknown, ack?: Function) => {
         if (busy()) return ack?.({ error: "You're already in a duel" });
         const id = randomBytes(5).toString("base64url");
@@ -117,17 +128,7 @@ export function setupDuels(io: Server, isBlocked: (a: number, b: number) => Prom
         const other = s === d.a ? d.b : d.a;
         if ((d.a.out && d.b.out) || (s.out && other.score > s.score) || (other.out && s.score > other.score)) finish(d);
       });
-      socket.on("disconnect", () => {
-        queue.delete(socket.id);
-        for (const [id, inv] of invites) if (inv.socketId === socket.id) invites.delete(id);
-        const d = duels.get(bySocket.get(socket.id) || "");
-        if (!d || d.over) return;
-        const s = d.a.socketId === socket.id ? d.a : d.b;
-        s.out = true;
-        io.to(d.a.socketId).to(d.b.socketId).emit("duel:progress", view(d));
-        const other = s === d.a ? d.b : d.a;
-        if (other.out || other.score > s.score) finish(d);
-      });
+      socket.on("disconnect", () => leave(socket.id));
     },
   };
 }
