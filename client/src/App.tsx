@@ -25,10 +25,12 @@ import Watch from "./pages/Watch";
 const Insights = lazy(() => import("./pages/Insights"));
 const Coordinates = lazy(() => import("./pages/Coordinates"));
 const Lessons = lazy(() => import("./pages/Lessons"));
+const Duel = lazy(() => import("./pages/Duel"));
 
 const NAV = [
   { to: "/play", label: "Play", icon: "play" },
   { to: "/puzzles", label: "Puzzles", icon: "puzzle" },
+  { to: "/duel", label: "Puzzle Duel", icon: "bolt" },
   { to: "/lessons", label: "Lessons", icon: "bulb" },
   { to: "/coordinates", label: "Coordinates", icon: "eye" },
   { to: "/computer", label: "Computer", icon: "bot" },
@@ -134,6 +136,8 @@ export default function App() {
           <Route path="/game/:id" element={<Game />} />
           <Route path="/computer" element={<Computer />} />
           <Route path="/puzzles" element={<Puzzles />} />
+          <Route path="/duel" element={<Suspense fallback={<div className="page muted">Loading…</div>}><Duel /></Suspense>} />
+          <Route path="/duel/:id" element={<Suspense fallback={<div className="page muted">Loading…</div>}><Duel /></Suspense>} />
           <Route path="/lessons" element={<Suspense fallback={<div className="page muted">Loading…</div>}><Lessons /></Suspense>} />
           <Route path="/lessons/:id" element={<Suspense fallback={<div className="page muted">Loading…</div>}><Lessons /></Suspense>} />
           <Route path="/coordinates" element={<Suspense fallback={<div className="page muted">Loading…</div>}><Coordinates /></Suspense>} />

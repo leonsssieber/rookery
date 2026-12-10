@@ -795,3 +795,22 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 @media (max-width: 600px) { .captured piece { width: 16px; height: 16px; } .captured .cap-group piece + piece { margin-left: -10px; } }
 .captured piece.black { filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55)); }
 .captured piece { width: 22px; height: 22px; }
+
+/* Puzzle Duel */
+.duel-lobby { max-width: 640px; }
+.duel-options { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin: 16px 0; }
+.duel-options .btn-lg { min-width: 240px; }
+.duel-link { flex: 1; min-width: 0; width: 320px; max-width: 100%; }
+.duel-panel { display: flex; flex-direction: column; gap: 10px; }
+.duel-clock { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; padding: 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
+.duel-clock.low { color: #f08a7a; }
+.duel-score { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.duel-score.you { border: 1px solid rgba(227, 179, 65, 0.45); }
+.duel-score strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.duel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.duel-strikes { display: inline-flex; gap: 4px; }
+.duel-strikes i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); }
+.duel-strikes i.x { background: #e2463b; border-color: #e2463b; }
+.duel-wait { aspect-ratio: 1; width: 100%; display: grid; place-items: center; border-radius: 5px; background: rgba(255, 255, 255, 0.04); font-size: 1.3rem; text-align: center; padding: 1rem; }
+.duel-count { font-size: 6rem; font-weight: 800; color: var(--brass); }
+.duel-result h2 { margin: 4px 0; }

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import { userExists, verifyToken, type Identity } from "./auth.js";
 import { all, get } from "./db.js";
+import { setupDuels } from "./duel.js";
 import { areFriends } from "./friends.js";
 import { GameManager, PRESET_MESSAGES, type Color, type Player, type TimeControl } from "./games.js";
 import { categoryFor, getRating } from "./users.js";
@@ -45,13 +46,15 @@ export function setupSockets(io: Server, siteName: string) {
   const seeks = new Map<string, Seek>(); // by socket id
   const challenges = new Map<string, Challenge>();
 
-  const lobbyStats = () => ({ online: io.engine.clientsCount, playing: [...manager.games.values()].filter((g) => !g.end).length * 2, seeking: seeks.size });
+  const lobbyStats = () => ({ online: io.engine.clientsCount, playing: [...manager.games.values()].filter((g) => !g.end).length * 2, seeking: seeks.size, duelWaiting: duels.waiting() });
 
   async function isBlocked(a: number, b: number) {
     if (a < 0 || b < 0) return false;
     const rows = await all("SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)", [a, b, b, a]);
     return rows.length > 0;
   }
+
+  const duels = setupDuels(io, isBlocked);
 
   function startGame(a: Player, b: Player, tc: TimeControl, rated: boolean, colorA?: Color) {
     const g = manager.create(a, b, tc, rated, colorA);
@@ -109,6 +112,7 @@ export function setupSockets(io: Server, siteName: string) {
     userSockets.get(identity.id)!.add(socket.id);
     const watching = new Map<string, Color | null>(); // games this socket joined
 
+    duels.register(socket, identity);
     socket.emit("lobby:stats", lobbyStats());
     const active = manager.activeGameOf(identity.id);
     if (active) socket.emit("game:active", { id: active.id });

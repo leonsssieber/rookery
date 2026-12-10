@@ -6,7 +6,7 @@ import { all, get, run } from "./db.js";
 import type { GameManager } from "./games.js";
 import { updateRating } from "./glicko.js";
 import { acceptRequest, chesscomSuggestions, dropOnBlock, getChesscomFriends, incomingCount, listFriends, relation, removeRelation, sendRequest, setChesscomFriends } from "./friends.js";
-import { puzzleRating } from "./puzzles.js";
+import { duelPuzzles, puzzleRating } from "./puzzles.js";
 import { deletePath, exportPath, getPathState, reportPath } from "./path.js";
 import { CATEGORIES, getRating, isOffensive, publicProfile, saveRating } from "./users.js";
 
@@ -139,6 +139,9 @@ export function apiRouter(manager: GameManager) {
     });
     res.json({ games });
   }));
+
+  // Puzzles for a Puzzle Duel against the computer (online duels get theirs over the socket).
+  r.get("/duel/puzzles", (_req, res) => { res.json({ puzzles: duelPuzzles() }); });
 
   r.get("/leaderboard", wrap(async (req, res) => {
     const cat = CATEGORIES.includes(req.query.category as any) ? String(req.query.category) : "blitz";
