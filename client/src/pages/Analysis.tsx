@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { loadOpenings, openingOfFens } from "../lib/openings";
 import { Board } from "../components/Board";
+import { Captured } from "../components/Captured";
 import { NavButtons } from "../components/MoveList";
 import { api } from "../lib/api";
 import { dests, isPromotion, sideOf } from "../lib/chess";
@@ -292,7 +293,7 @@ export default function Analysis() {
   return (
     <div className="game-layout">
       <div className="board-col with-eval">
-        {line.headers.White && <div className="player-bar"><div className="pname">{flip ? line.headers.White : line.headers.Black} <span className="muted">{flip ? line.headers.WhiteElo : line.headers.BlackElo}</span></div></div>}
+        {<div className="player-bar"><div className="pname">{flip ? line.headers.White || "White" : line.headers.Black || "Black"} <span className="muted">{flip ? line.headers.WhiteElo : line.headers.BlackElo}</span><Captured fen={fen} side={flip ? "w" : "b"} /></div></div>}
         <div className="eval-board">
           {engineOn && (
             <div className={`evalbar ${flip ? "flipped" : ""}`} aria-label={`Evaluation ${formatEval(best)}`}>
@@ -305,7 +306,7 @@ export default function Analysis() {
             lastMove={retry?.afterMove ?? (ply > 0 ? [line.uci[ply - 1].slice(0, 2), line.uci[ply - 1].slice(2, 4)] : undefined)}
             check={retry?.after ? new Chess(retry.after).inCheck() : chess.inCheck()} shapes={retry ? retryShapes : [...(engineOn && !cur ? shapes : []), ...reviewShapes]} end={chess.isCheckmate() ? { winner: chess.turn() === "w" ? "b" : "w", termination: "checkmate" } : null} onMove={onMove} isPromotion={(f, t) => isPromotion(chess, f, t)} />
         </div>
-        {line.headers.White && <div className="player-bar"><div className="pname">{flip ? line.headers.Black : line.headers.White} <span className="muted">{flip ? line.headers.BlackElo : line.headers.WhiteElo}</span></div></div>}
+        {<div className="player-bar"><div className="pname">{flip ? line.headers.Black || "Black" : line.headers.White || "White"} <span className="muted">{flip ? line.headers.BlackElo : line.headers.WhiteElo}</span><Captured fen={fen} side={flip ? "b" : "w"} /></div></div>}
       </div>
 
       <aside className="side-panel card">

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { Board } from "../components/Board";
+import { Captured } from "../components/Captured";
 import { GameOverCard } from "../components/GameOverCard";
 import { MoveList } from "../components/MoveList";
 import { api } from "../lib/api";
@@ -274,7 +275,7 @@ export default function Computer() {
     <div className="game-layout">
       <div className="board-col">
         <div className={`player-bar ${running(botSide)}`}>
-          <div className="pname"><span className="avatar bot"><Icon name="bot" size={22} /></span><span>Computer: {game.level.name} (level {game.level.level})</span><span className="muted">{game.level.elo}</span>{thinking && <span className="muted">thinking…</span>}</div>
+          <div className="pname"><span className="avatar bot"><Icon name="bot" size={22} /></span><span>Computer: {game.level.name} (level {game.level.level})</span><span className="muted">{game.level.elo}</span><Captured fen={chess.fen()} side={botSide} />{thinking && <span className="muted">thinking…</span>}</div>
           {clockEl(botSide)}
         </div>
         <Board
@@ -295,7 +296,7 @@ export default function Computer() {
           }}
         />
         <div className={`player-bar ${running(game.you)}`}>
-          <div className="pname"><span className="avatar">{(user?.username || "Y")[0].toUpperCase()}</span><span>{user?.username || "You"}</span></div>
+          <div className="pname"><span className="avatar">{(user?.username || "Y")[0].toUpperCase()}</span><span>{user?.username || "You"}</span><Captured fen={chess.fen()} side={game.you} /></div>
           {clockEl(game.you)}
         </div>
         {cardOpen && finalResult && (

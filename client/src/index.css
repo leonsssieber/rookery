@@ -785,3 +785,13 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 .lesson-status.wrong { color: #f08a7a; }
 .lesson-status.done strong { color: #8fd16a; }
 @media (max-width: 600px) { .lesson-card { grid-template-columns: 32px 1fr; } .lesson-level { grid-column: 2; } }
+
+/* Captured pieces and point lead next to the player names */
+.captured.cg-wrap { position: static; display: inline-flex; align-items: center; gap: 4px; width: auto; height: auto; margin-left: 2px; min-width: 0; }
+.captured .cap-group { display: inline-flex; }
+.captured piece { position: static; display: inline-block; width: 20px; height: 20px; background-size: cover; pointer-events: none; transform: none !important; }
+.captured .cap-group piece + piece { margin-left: -12px; }
+.captured .cap-lead { font-size: 0.82rem; font-weight: 700; color: #b9bdc4; margin-left: 2px; }
+@media (max-width: 600px) { .captured piece { width: 16px; height: 16px; } .captured .cap-group piece + piece { margin-left: -10px; } }
+.captured piece.black { filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55)); }
+.captured piece { width: 22px; height: 22px; }

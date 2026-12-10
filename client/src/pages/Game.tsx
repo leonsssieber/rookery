@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { Board } from "../components/Board";
+import { Captured } from "../components/Captured";
 import { GameOverCard } from "../components/GameOverCard";
 import { MoveList, NavButtons } from "../components/MoveList";
 import { api } from "../lib/api";
@@ -148,6 +149,7 @@ export default function Game() {
           {p.guest || !p.id ? <span>{p.username}</span> : <Link to={`/@/${p.username}`}>{p.username}</Link>}
           <span className="muted">{p.rating}{p.provisional ? "?" : ""}</span>
           {diff !== undefined && <span className={diff >= 0 ? "pos" : "neg"}>{diff >= 0 ? `+${diff}` : diff}</span>}
+          <Captured fen={viewChess.fen()} side={c} />
         </div>
         <div className={`clock ${clocks[c] < 20_000 ? "low" : ""}`}>{formatClock(clocks[c])}</div>
       </div>
