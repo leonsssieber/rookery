@@ -150,7 +150,7 @@ function DuelGame({ phase, now, players, setPlayers, result, setResult, index, s
   const left = Math.max(0, phase.endAt - now);
   const over = !!result || left === 0;
   const puzzle = !me.out && !over && started ? phase.puzzles[index] ?? null : null;
-  const nextTimer = useRef<number>();
+  const nextTimer = useRef<number | undefined>(undefined);
   const overRef = useRef(false);
   overRef.current = over;
 

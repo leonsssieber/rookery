@@ -73,7 +73,7 @@ function StepView({ step, onNext, header, back }: { step: LessonStep; onNext: ()
   const [hint, setHint] = useState(false);
   const [rev, setRev] = useState(0);
   const [altDone, setAltDone] = useState<string | null>(null);
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const learner = new Chess(step.fen).turn();
