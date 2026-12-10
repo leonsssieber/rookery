@@ -27,23 +27,29 @@ const Coordinates = lazy(() => import("./pages/Coordinates"));
 const Lessons = lazy(() => import("./pages/Lessons"));
 const Duel = lazy(() => import("./pages/Duel"));
 
+// Sidebar: the four things people come for, the rest folded under "More".
 const NAV = [
   { to: "/play", label: "Play", icon: "play" },
   { to: "/puzzles", label: "Puzzles", icon: "puzzle" },
-  { to: "/duel", label: "Puzzle Duel", icon: "bolt" },
   { to: "/lessons", label: "Lessons", icon: "bulb" },
-  { to: "/coordinates", label: "Coordinates", icon: "grid" },
   { to: "/computer", label: "Computer", icon: "bot" },
+];
+const NAV_MORE = [
+  { to: "/duel", label: "Puzzle Duel", icon: "bolt" },
+  { to: "/coordinates", label: "Coordinates", icon: "grid" },
   { to: "/analysis", label: "Analysis", icon: "analysis" },
   { to: "/watch", label: "Watch", icon: "watch" },
   { to: "/leaderboard", label: "Rankings", icon: "trophy" },
 ];
+const SIDE_MORE_KEY = "rookery.sideMore";
 
 export default function App() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [waking, setWaking] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [sideMore, setSideMore] = useState(() => localStorage.getItem(SIDE_MORE_KEY) === "open");
+  const toggleSideMore = () => setSideMore((o) => { localStorage.setItem(SIDE_MORE_KEY, o ? "closed" : "open"); return !o; });
   const { pathname } = useLocation();
   useEffect(() => setMoreOpen(false), [pathname]);
   useEffect(() => {
@@ -102,8 +108,26 @@ export default function App() {
         </Link>
         <nav className="nav">
           {NAV.map((n) => <NavLink key={n.to} to={n.to}><Icon name={n.icon} />{n.label}</NavLink>)}
-          {registered && <NavLink to="/insights"><Icon name="trend" />Insights</NavLink>}
-          {registered && <NavLink to="/friends"><Icon name="friends" />Friends{requests > 0 && <span className="count-badge" aria-label={`${requests} friend requests`}>{requests}</span>}</NavLink>}
+          {(() => {
+            const more = [...NAV_MORE, ...(registered ? [{ to: "/insights", label: "Insights", icon: "trend" }, { to: "/friends", label: "Friends", icon: "friends" }] : [])];
+            // Always show the list while you're on one of its pages, so you can see where you are.
+            const open = sideMore || more.some((n) => pathname.startsWith(n.to));
+            return (<>
+              <button className={`nav-more ${open ? "open" : ""}`} aria-expanded={open} aria-controls="nav-more-list" onClick={toggleSideMore}>
+                <Icon name="chevron" />More
+                {!open && requests > 0 && <span className="count-badge" aria-label={`${requests} friend requests`}>{requests}</span>}
+              </button>
+              {open && (
+                <div id="nav-more-list" className="nav-more-list">
+                  {more.map((n) => (
+                    <NavLink key={n.to} to={n.to}><Icon name={n.icon} />{n.label}
+                      {n.to === "/friends" && requests > 0 && <span className="count-badge" aria-label={`${requests} friend requests`}>{requests}</span>}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </>);
+          })()}
         </nav>
         <div className="side-user">
           {user && !user.guest ? (

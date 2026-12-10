@@ -925,3 +925,10 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
 }
 .puzzles-page.on-map .puzzle-panel .puzzle-status, .puzzles-page.on-map .puzzle-panel .icon-bar, .puzzles-page.on-map .puzzle-panel .puzzle-opts, .puzzles-page.on-map .puzzle-panel .puzzle-info { display: none; }
 .lesson-auto { margin-top: 0.75rem; }
+/* Sidebar "More": a fold-out for the less-used pages */
+.nav-more { display: flex; align-items: center; gap: 0.7rem; color: var(--pencil); padding: 0.6rem 0.7rem; border-radius: var(--radius-control); font-weight: 650; font-size: 1rem; background: none; border: none; text-align: left; cursor: pointer; }
+.nav-more:hover { background: rgba(255, 255, 255, 0.06); color: var(--chalk); }
+.nav-more .icon { transform: rotate(-90deg); transition: transform 0.15s; }
+.nav-more.open .icon { transform: none; }
+.nav-more-list { display: flex; flex-direction: column; gap: 2px; }
+.nav-more-list a { font-size: 0.95rem; padding-top: 0.5rem; padding-bottom: 0.5rem; }
