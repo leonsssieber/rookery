@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Rookery (test)",
+    "slug": "rookery-test",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.rookery.test"
+    },
+    "android": {
+      "package": "org.rookery.test",
+      "adaptiveIcon": {
+        "backgroundColor": "#181b20",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "backgroundColor": "#181b20"
+  }
+}
