@@ -141,15 +141,16 @@ export default function Puzzles() {
     }
   }, [puzzle, mode, registered, next]);
 
-  const state = usePuzzle(puzzle, onResult);
+  // Like chess.com: a wrong move stays on the board until Retry. Timed runs move on by themselves.
+  const state = usePuzzle(puzzle, onResult, { stopOnMistake: mode !== "timed" && mode !== "survival" });
   const autoNext = useRef(localStorage.getItem("rookery.autoNext") === "on");
 
   useEffect(() => {
-    if (state.status === "solved" && autoNext.current && mode !== "timed" && mode !== "survival" && mode !== "daily") {
+    if (state.clean && autoNext.current && mode !== "timed" && mode !== "survival" && mode !== "daily") {
       const t = setTimeout(() => next(), 900);
       return () => clearTimeout(t);
     }
-  }, [state.status]);
+  }, [state.status, state.clean]);
 
   const startRun = () => {
     setRun({ score: 0, mistakes: 0, level: 600, endsAt: mode === "timed" ? Date.now() + 180_000 : null, over: false });
@@ -159,13 +160,17 @@ export default function Puzzles() {
   const isRun = mode === "timed" || mode === "survival";
   const toMove = state.solverColor === "w" ? "White" : "Black";
   const done = state.status === "solved" || state.status === "failed";
+  // Finished the line after a wrong move or a hint: solved, but the first try already counted as a miss.
+  const late = state.status === "solved" && !state.clean;
+  const solvedTitle = late ? (state.slip === "hint" ? "Solved with a hint" : "Solved after a mistake") : "Solved!" + (streak > 1 ? ` ${streak} in a row` : "");
+  const statusCls = `${state.status}${state.status === "playing" && state.good ? " good" : ""}${late ? " late" : ""}`;
   const statusTitle = !puzzle ? "" : state.uci.length === 0 ? "Opponent moves…" :
     state.status === "playing" ? (state.good ? "Correct, keep going" : `${toMove} to move`) :
-    state.status === "wrong" ? "Not that one" :
-    state.status === "solved" ? "Solved!" + (streak > 1 ? ` ${streak} in a row` : "") : "Solution shown";
+    state.status === "wrong" ? "Incorrect" :
+    state.status === "solved" ? solvedTitle : "Solution shown";
   const statusSub = !puzzle ? "" : state.uci.length === 0 ? "Watch the last move" :
     state.status === "playing" ? (state.hint ? "Move the highlighted piece" : state.good ? "Find the next move" : "Find the best move") :
-    state.status === "wrong" ? "Try again" :
+    state.status === "wrong" ? (state.wrong ? "Retry, or see the solution" : "Try again") :
     mode === "path" && pathResult ? (pathResult.gained ? `+${pathResult.gained} points${pathResult.levelUp ? ` · ${TIERS[pathResult.tier]} ${pathResult.tierLevel}!` : ""}` : "No points this time") :
     mode === "rated" && lastDiff !== null ? `Rating ${rating} (${lastDiff >= 0 ? "+" : ""}${lastDiff})` :
     `Puzzle rated ${puzzle.rating}`;
@@ -183,7 +188,7 @@ export default function Puzzles() {
           ))}
         </div>
         {showBoard && !onMap && (
-          <div className={`pz-m pz-bubble ${state.status}${state.status === "playing" && state.good ? " good" : ""}`} role="status">
+          <div className={`pz-m pz-bubble ${statusCls}`} role="status">
             <span className={`pz-side side-${state.solverColor}`} aria-hidden="true" />
             <span className="pz-text"><strong>{statusTitle}</strong><span>{statusSub}</span></span>
             {done && <span className="pz-tick"><Icon name={state.status === "solved" ? "check" : "eye"} size={18} /></span>}
@@ -224,8 +229,13 @@ export default function Puzzles() {
           <div className="pz-m pz-actions">
             {!done ? (
               <>
-                <button onClick={state.useHint} disabled={state.hint}><Icon name="bulb" size={22} />Hint</button>
-                <button onClick={state.showSolution}><Icon name="eye" size={22} />Solution</button>
+                {state.wrong ? <>
+                  <button onClick={state.showSolution}><Icon name="eye" size={22} />Solution</button>
+                  <button className="pz-next" onClick={state.takeBack}><Icon name="retry" size={22} />Retry</button>
+                </> : <>
+                  <button onClick={state.useHint} disabled={state.hint}><Icon name="bulb" size={22} />Hint</button>
+                  <button onClick={state.showSolution}><Icon name="eye" size={22} />Solution</button>
+                </>}
                 {mode === "path" ? <button onClick={() => setPathMap(true)}><Icon name="grid" size={22} />Map</button>
                   : mode !== "daily" ? <button onClick={() => next()}><Icon name="next" size={22} />Skip</button> : null}
               </>
@@ -266,12 +276,12 @@ export default function Puzzles() {
         )}
 
         {puzzle && (!isRun || (run && !run.over)) && (
-          <div className={`puzzle-status ${state.status}${state.status === "playing" && state.good ? " good" : ""}`} role="status">
+          <div className={`puzzle-status ${statusCls}`} role="status">
             <span className="ic"><Icon name={state.status === "wrong" ? "cross" : state.status === "solved" || (state.status === "playing" && state.good) ? "check" : state.status === "failed" ? "eye" : "next"} size={16} /></span>
             {state.uci.length === 0 ? "Opponent moves…" :
               state.status === "playing" ? (state.good ? "Correct, keep going" : `${toMove} to move`) :
-              state.status === "wrong" ? "Incorrect, try again" :
-              state.status === "solved" ? "Solved!" + (streak > 1 ? ` ${streak} in a row` : "") : "Solution shown"}
+              state.status === "wrong" ? (state.wrong ? "Incorrect" : "Incorrect, try again") :
+              state.status === "solved" ? solvedTitle : "Solution shown"}
           </div>
         )}
         {puzzle && !isRun && (state.status === "solved" || state.status === "failed") && (
@@ -319,7 +329,8 @@ export default function Puzzles() {
             <div className="icon-bar">
               {(state.status === "playing" || state.status === "wrong") && (
                 <>
-                  <button className="btn" onClick={state.useHint} disabled={state.hint} title="Hint" aria-label="Hint"><Icon name="bulb" size={24} /></button>
+                  {state.wrong ? <button className="btn btn-primary" onClick={state.takeBack} title="Retry: take the move back" aria-label="Retry"><Icon name="retry" size={24} /></button>
+                    : <button className="btn" onClick={state.useHint} disabled={state.hint} title="Hint" aria-label="Hint"><Icon name="bulb" size={24} /></button>}
                   <button className="btn" onClick={state.showSolution} title="Show solution" aria-label="Show solution"><Icon name="eye" size={24} /></button>
                 </>
               )}

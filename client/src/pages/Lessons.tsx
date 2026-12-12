@@ -208,7 +208,7 @@ function Practice({ lesson, onDone, next }: { lesson: Lesson; onDone: () => void
         </>) : error ? <p className="muted">Couldn't load a practice puzzle.</p> : (<>
           <p className="lesson-copy">Now a real position from a real game, with the same idea hidden in it. {puzzle && `Find the best move for ${state.solverColor === "w" ? "White" : "Black"}.`}</p>
           <p className={`small lesson-status ${state.status === "wrong" ? "wrong" : over ? "done" : ""}`} role="status">
-            {state.status === "wrong" ? "Not that one. Try again." : state.status === "solved" ? "Solved!" : state.status === "failed" ? "That's the solution." : ""}
+            {state.status === "wrong" ? "Not that one. Try again." : state.status === "solved" ? (state.clean ? "Solved!" : "Solved, but not on the first try.") : state.status === "failed" ? "That's the solution." : ""}
           </p>
           <div className="row gap wrap">
             {!over && <button className="btn btn-sm" onClick={state.useHint}>Hint</button>}
