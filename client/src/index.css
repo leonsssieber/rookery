@@ -317,7 +317,6 @@ button.rating-chip:active { transform: translateY(3px); box-shadow: var(--btn-sh
 .puzzle-status .ic .icon { stroke-width: 3; }
 .puzzle-status.solved .ic, .puzzle-status.good .ic { background: #21a184; }
 .puzzle-status.wrong .ic { background: #d9483b; }
-.puzzle-status.solved.late .ic { background: var(--brass-edge); }
 .puzzle-info { text-align: center; margin: 0; }
 .panel-foot { margin-top: auto; display: flex; flex-direction: column; gap: 0.8rem; }
 .puzzle-opts { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
@@ -909,8 +908,6 @@ h2 .count-badge { margin-left: 0.4rem; vertical-align: 2px; }
   .pz-bubble.solved .pz-tick, .pz-bubble.good .pz-side { background: #21a184; }
   .pz-bubble.solved { box-shadow: 0 0 0 2px #21a184, 0 3px 10px rgba(0, 0, 0, 0.3); }
   .pz-bubble.wrong { box-shadow: 0 0 0 2px #d9483b, 0 3px 10px rgba(0, 0, 0, 0.3); }
-  .pz-bubble.solved.late { box-shadow: 0 0 0 2px var(--brass-edge), 0 3px 10px rgba(0, 0, 0, 0.3); }
-  .pz-bubble.solved.late .pz-tick { background: var(--brass-edge); }
   .pz-bubble.solved, .pz-bubble.wrong { animation: pop-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
   .pz-info { align-items: center; gap: 8px; padding: 10px 12px 4px; font-variant-numeric: tabular-nums; }
   .pz-info strong { font-size: 1.15rem; }

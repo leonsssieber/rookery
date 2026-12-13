@@ -160,17 +160,17 @@ export default function Puzzles() {
   const isRun = mode === "timed" || mode === "survival";
   const toMove = state.solverColor === "w" ? "White" : "Black";
   const done = state.status === "solved" || state.status === "failed";
-  // Finished the line after a wrong move or a hint: solved, but the first try already counted as a miss.
-  const late = state.status === "solved" && !state.clean;
-  const solvedTitle = late ? (state.slip === "hint" ? "Solved with a hint" : "Solved after a mistake") : "Solved!" + (streak > 1 ? ` ${streak} in a row` : "");
-  const statusCls = `${state.status}${state.status === "playing" && state.good ? " good" : ""}${late ? " late" : ""}`;
+  // Like chess.com: finishing the line is "Solved" even after a wrong move or a hint;
+  // the miss only shows in the rating (it was counted at the first wrong move).
+  const solvedTitle = "Solved!" + (state.clean && streak > 1 ? ` ${streak} in a row` : "");
+  const statusCls = `${state.status}${state.status === "playing" && state.good ? " good" : ""}`;
   const statusTitle = !puzzle ? "" : state.uci.length === 0 ? "Opponent moves…" :
     state.status === "playing" ? (state.good ? "Correct, keep going" : `${toMove} to move`) :
     state.status === "wrong" ? "Incorrect" :
     state.status === "solved" ? solvedTitle : "Solution shown";
   const statusSub = !puzzle ? "" : state.uci.length === 0 ? "Watch the last move" :
     state.status === "playing" ? (state.hint ? "Move the highlighted piece" : state.good ? "Find the next move" : "Find the best move") :
-    state.status === "wrong" ? (state.wrong ? "Retry, or see the solution" : "Try again") :
+    state.status === "wrong" ? (state.wrong ? "Tap the board or Retry to try again" : "Try again") :
     mode === "path" && pathResult ? (pathResult.gained ? `+${pathResult.gained} points${pathResult.levelUp ? ` · ${TIERS[pathResult.tier]} ${pathResult.tierLevel}!` : ""}` : "No points this time") :
     mode === "rated" && lastDiff !== null ? `Rating ${rating} (${lastDiff >= 0 ? "+" : ""}${lastDiff})` :
     `Puzzle rated ${puzzle.rating}`;

@@ -28,7 +28,8 @@ export type PuzzleSlip = "mistake" | "hint" | null;
  * as solved (with the slip noted), not as "Solution shown"; that is only for the eye button.
  *
  * stopOnMistake (the puzzle page, like chess.com): a wrong move stays on the board with a red
- * cross and the board locks until you press Retry (takes the move back), Hint or Solution.
+ * cross until you press Retry or simply click/tap the board (both take the move back), or
+ * use Hint or Solution.
  * Without it (lessons, duel, timed runs) the board snaps back right away.
  */
 export function usePuzzle(puzzle: Puzzle | null, onFirstResult: (solved: boolean) => void, opts: { stopOnMistake?: boolean } = {}) {
@@ -177,7 +178,9 @@ export function PuzzleBoard({ puzzle, state }: { puzzle: Puzzle; state: ReturnTy
   // A green tick in the corner of the square the correct move went to (drawn in the square's 100x100 frame).
   if (state.good && status !== "failed" && !wrong) shapes.push({ orig: state.good as Key, customSvg: { html: TICK } });
   if (wrong) shapes.push({ orig: wrong.slice(2, 4) as Key, customSvg: { html: CROSS } });
+  // Like chess.com: any click or tap on the board takes a wrong move back (same as Retry).
   return (
+    <div style={{ display: "contents" }} onPointerDownCapture={wrong ? state.takeBack : undefined}>
     <Board
       fen={chess.fen()}
       end={chess.isCheckmate() ? { winner: chess.turn() === "w" ? "b" : "w", termination: "checkmate" } : null}
@@ -192,5 +195,6 @@ export function PuzzleBoard({ puzzle, state }: { puzzle: Puzzle; state: ReturnTy
       version={rev}
       isPromotion={(f, t) => isPromotion(chess, f, t)}
     />
+    </div>
   );
 }
